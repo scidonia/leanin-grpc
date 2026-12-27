@@ -76,7 +76,7 @@ def new (capacity : Nat := 16) : IO BodyQueue := do
 /-- Enqueue one non-empty body chunk without blocking. -/
 def send (queue : BodyQueue) (bytes : ByteArray) : IO (Except BodySendError Unit) := do
   let impl := bodyQueueImpl queue
-  impl.state.atomically do
+  let result ← impl.state.atomically do
     let state ← get
     match state.stop? with
     | some .close => pure (.error .closed)
@@ -89,6 +89,10 @@ def send (queue : BodyQueue) (bytes : ByteArray) : IO (Except BodySendError Unit
         else
           set { state with entries := state.entries.push bytes }
           pure (.ok ())
+  match result with
+  | .ok () => impl.cv.notifyAll
+  | .error _ => pure ()
+  pure result
 
 /-- Close the send side. Queued entries drain before the reader observes the end. -/
 def closeSend (queue : BodyQueue) : IO Unit := do

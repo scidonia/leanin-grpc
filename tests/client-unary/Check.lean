@@ -22,7 +22,7 @@ import LeanIn.Sched.Executor
 Loopback behavior check for the `GrpcLeanin` channel, call, body-queue, error, and unary surface.
 
 The executable starts the loopback fixtures (`tests/peers/cmd/grpcpeer` and
-`tests/client-unary/statuspeer`), runs rows U1–U13, prints `PASS <id>` or `FAIL <id>: detail` for
+`tests/client-unary/statuspeer`), runs rows U1–U14, prints `PASS <id>` or `FAIL <id>: detail` for
 each row, and exits nonzero when any row fails. All traffic stays on `127.0.0.1`; peer processes run
 under the offline Go environment with a per-run certificate directory.
 
@@ -957,6 +957,66 @@ private def rowU13 : IO (Except String Unit) := do
     "protocol Error.message was empty"
   collectFailures failures
 
+private def rowU14 : IO (Except String Unit) := do
+  let failures ← IO.mkRef (#[] : Array String)
+  let check (condition : Bool) (detail : String) : IO Unit := do
+    if !condition then failures.modify (·.push detail)
+  -- Control: send wakes a parked reader on a fresh empty queue with the arriving piece.
+  let qSend ← GrpcLeanin.BodyQueue.new 4
+  let sendReader ← (GrpcLeanin.BodyQueue.toHttpSource qSend).openReader
+  let parkedSend ← IO.asTask (sendReader.next) _root_.Task.Priority.dedicated
+  awaitParked qSend "send wake"
+  let sent ← GrpcLeanin.BodyQueue.send qSend "wake-me".toUTF8
+  check (sendOk sent) "send wake: send did not report .ok ()"
+  let wokeSend? ←
+    try
+      let woke ← withWatchdog 5000 "send wake" (IO.wait parkedSend)
+      pure (some woke)
+    catch error => do
+      check false s!"send wake: reader task did not complete: {error}"
+      pure none
+  match wokeSend? with
+  | none => pure ()
+  | some (.ok (Http.BodyRead.piece bytes)) =>
+      check (bytesEq bytes "wake-me".toUTF8)
+        "send wake: reader returned a different piece"
+  | some (.ok _) => check false "send wake: reader did not return .piece"
+  | some (.error error) => check false s!"send wake: reader task failed: {error}"
+  let sendParked ← GrpcLeanin.BodyQueue.parkedCount qSend
+  check (sendParked == 0)
+    s!"send wake: parkedCount was {sendParked} after wake, expected 0"
+  GrpcLeanin.BodyQueue.closeSend qSend
+  let afterPiece ← sendReader.next
+  check (afterPiece == .end) "send wake: closeSend/next did not return .end"
+  let lateSend ← GrpcLeanin.BodyQueue.send qSend "late".toUTF8
+  check (sendError? lateSend == some .closed)
+    "send wake: late send after closeSend did not report .closed"
+  -- Control: closeSend wakes a parked reader on a separate fresh empty queue with .end.
+  let qCloseSend ← GrpcLeanin.BodyQueue.new 4
+  let closeSendReader ← (GrpcLeanin.BodyQueue.toHttpSource qCloseSend).openReader
+  let parkedCloseSend ← IO.asTask (closeSendReader.next) _root_.Task.Priority.dedicated
+  awaitParked qCloseSend "closeSend wake"
+  GrpcLeanin.BodyQueue.closeSend qCloseSend
+  let wokeCloseSend? ←
+    try
+      let woke ← withWatchdog 5000 "closeSend wake" (IO.wait parkedCloseSend)
+      pure (some woke)
+    catch error => do
+      check false s!"closeSend wake: reader task did not complete: {error}"
+      pure none
+  match wokeCloseSend? with
+  | none => pure ()
+  | some (.ok Http.BodyRead.end) => pure ()
+  | some (.ok _) => check false "closeSend wake: closeSend did not wake the reader with .end"
+  | some (.error error) => check false s!"closeSend wake: reader task failed: {error}"
+  let closeSendParked ← GrpcLeanin.BodyQueue.parkedCount qCloseSend
+  check (closeSendParked == 0)
+    s!"closeSend wake: parkedCount was {closeSendParked} after wake, expected 0"
+  let lateCloseSend ← GrpcLeanin.BodyQueue.send qCloseSend "late".toUTF8
+  check (sendError? lateCloseSend == some .closed)
+    "closeSend wake: late send after closeSend did not report .closed"
+  collectFailures failures
+
 /-! ## Reporting and entry point -/
 
 private def reportRow (id : String) (result : Except String Unit) : IO Bool := do
@@ -1022,6 +1082,7 @@ def main : IO UInt32 := do
   report "U10" rowU10
   report "U12" rowU12
   report "U13" rowU13
+  report "U14" rowU14
   let failures ← failureCount.get
   if failures == 0 then
     pure 0

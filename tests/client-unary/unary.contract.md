@@ -217,3 +217,22 @@ is `tests/client-unary/ShapeCheck.lean`; it opens no socket and drives no peer.
   the failing mapping.
 - **Why.** Typed failures and their coarse mappings must be decided by constructors, not by matching
   detail text.
+
+### U14 — Parked body queue reader woken by send
+
+- **Actor.** A Lean IO caller holding a `GrpcLeanin.BodyQueue` and a `BodyReader` from
+  `BodyQueue.toHttpSource`, observing queued reads and, on empty queues, a reader task parked in
+  `next` with `GrpcLeanin.BodyQueue.parkedCount`.
+- **Boundary.** `BodyQueue.new`, `send`, `closeSend`, `toHttpSource`, `BodyReader.next`, and
+  `parkedCount`.
+- **Outcome.** On a fresh empty queue with capacity 4, a reader task parked in `next` wakes when
+  `send` enqueues a piece: `send` returns `.ok ()`, the parked task completes with
+  `.piece "wake-me"`, and `parkedCount` returns to 0 after the wake. After `closeSend`, the same
+  reader's next read returns `.end`, and a late `send` returns `.error .closed`. On a separate
+  fresh empty queue with capacity 4, a reader task parked in `next` wakes when `closeSend` closes
+  the queue: the task completes with `.end`, `parkedCount` returns to 0 after the wake, and a late
+  `send` returns `.error .closed`. The send-wake and closeSend-wake paths are checked on separate
+  fresh queues, so a send-wake path and a closeSend-wake path are distinguished.
+- **Row behavior.** `PASS U14` when both parked wakes and their late-send refusals match;
+  `FAIL U14: <detail>` names the failing path (`send wake` or `closeSend wake`).
+- **Why.** A parked reader must be woken by an arriving entry as well as by close.
