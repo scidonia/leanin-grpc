@@ -554,6 +554,64 @@ matrix and documentation.
           ]
         }
       ]
+    },
+    {
+      "revision": 8,
+      "source": "#proposal",
+      "reason": "U1 wiki high doc-gap: stale Grpc/ErrorMap.lean comment must be corrected with the v0.34.0 typed reset mapping; grant U1 the comment file",
+      "changes": [
+        {
+          "item": "U1",
+          "field": "ownedPaths",
+          "kind": "ownership",
+          "from": [
+            "lakefile.lean",
+            "flake.nix",
+            "flake.lock",
+            "lake-manifest.json",
+            "packages/client-leanin/lakefile.lean",
+            "packages/client-leanin/GrpcLeanin/Error.lean",
+            "tests/reset"
+          ],
+          "to": [
+            "lakefile.lean",
+            "flake.nix",
+            "flake.lock",
+            "lake-manifest.json",
+            "packages/client-leanin/lakefile.lean",
+            "packages/client-leanin/GrpcLeanin/Error.lean",
+            "tests/reset",
+            "Grpc/ErrorMap.lean"
+          ],
+          "basis": "boundary"
+        }
+      ]
+    },
+    {
+      "revision": 9,
+      "source": "#proposal",
+      "reason": "U1 wiki medium doc-gap: THIRD_PARTY.md carries stale v0.33.0 pin; X1 final documentation needs ownership of it",
+      "changes": [
+        {
+          "item": "X1",
+          "field": "ownedPaths",
+          "kind": "ownership",
+          "from": [
+            "tests/interop",
+            "README.md",
+            "AGENTS.md",
+            "ROADMAP.md"
+          ],
+          "to": [
+            "tests/interop",
+            "README.md",
+            "AGENTS.md",
+            "ROADMAP.md",
+            "THIRD_PARTY.md"
+          ],
+          "basis": "boundary"
+        }
+      ]
     }
   ],
   "collector": "dag/grpc-client",
@@ -802,7 +860,8 @@ matrix and documentation.
         "lake-manifest.json",
         "packages/client-leanin/lakefile.lean",
         "packages/client-leanin/GrpcLeanin/Error.lean",
-        "tests/reset"
+        "tests/reset",
+        "Grpc/ErrorMap.lean"
       ],
       "overlap": "serialize",
       "overlapNote": "shares root pin manifests and Error.lean with F0/A1/A2, which land first; U1 is dispatched only after the upstream v0.34.0 pin is communicated",
@@ -838,7 +897,8 @@ matrix and documentation.
         "tests/interop",
         "README.md",
         "AGENTS.md",
-        "ROADMAP.md"
+        "ROADMAP.md",
+        "THIRD_PARTY.md"
       ],
       "profile": "Standard",
       "workflow": "build-first",
