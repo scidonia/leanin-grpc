@@ -389,3 +389,304 @@ when tagged. Both asks below were pulled into the v0.34.0 wave as issues **#258*
 9. **Header-block limits.** Request HEADERS are not fragmented and response header lists are
    capped; large binary metadata must fail locally with a clear gRPC error rather than a connection
    loss.
+
+## 8. Work DAG
+
+The work DAG starts on `sc-http-lean` v0.33.0. Items F0, P1, T0, A1, A2 and G1 can proceed
+before the upstream pin. U1 is the wait point for sc-http-lean v0.34.0 (#258/#259): the conductor
+does not dispatch U1 until the v0.34.0 pin is communicated; X1 follows U1 and closes the interop
+matrix and documentation.
+
+```json
+{
+  "version": 2,
+  "collector": "dag/grpc-client",
+  "base": "main",
+  "merge": "merge",
+  "delivery": "branch",
+  "ci": "advisory",
+  "gate": "nix develop -c lake build",
+  "interfaces": [
+    {
+      "id": "CORE",
+      "name": "pure gRPC protocol core",
+      "owner": "P1",
+      "surface": [
+        "Grpc.lean",
+        "Grpc/Status.lean",
+        "Grpc/Metadata.lean",
+        "Grpc/Framing.lean",
+        "Grpc/Head.lean",
+        "Grpc/Response.lean",
+        "Grpc/ErrorMap.lean"
+      ]
+    },
+    {
+      "id": "PEER",
+      "name": "loopback gRPC and raw HTTP/2 TLS peer harness",
+      "owner": "T0",
+      "surface": [
+        "tests/peers/"
+      ]
+    },
+    {
+      "id": "CALL",
+      "name": "GrpcLeanin call abstraction, channel, body source, errors and unary",
+      "owner": "A1",
+      "surface": [
+        "packages/client-leanin/GrpcLeanin/Call.lean",
+        "packages/client-leanin/GrpcLeanin/Channel.lean",
+        "packages/client-leanin/GrpcLeanin/Body.lean",
+        "packages/client-leanin/GrpcLeanin/Error.lean",
+        "packages/client-leanin/GrpcLeanin/Unary.lean"
+      ]
+    },
+    {
+      "id": "STREAM",
+      "name": "GrpcLeanin streaming surface and root module",
+      "owner": "A2",
+      "surface": [
+        "packages/client-leanin/GrpcLeanin.lean",
+        "packages/client-leanin/GrpcLeanin/Stream.lean"
+      ]
+    },
+    {
+      "id": "GEN",
+      "name": "protobuf message and gRPC service stub generator",
+      "owner": "G1",
+      "surface": [
+        "codegen/",
+        "tests/codegen/"
+      ]
+    }
+  ],
+  "settlements": [],
+  "items": [
+    {
+      "id": "F0",
+      "title": "Foundation and pinned build",
+      "outcome": "leanin-grpc is a Lean 4.35.0 Lake package with a Nix dev shell providing protoc, Go, Python, a C compiler, OpenSSL and libuv; the root package requires sc-http-lean v0.33.0 and Lean-zh/protobuf v0.4.0 with materialized pins, license/notice files and AGENTS.md build/check instructions; a smoke module importing Protobuf and TransportLeanin.Client compiles and lake build succeeds.",
+      "dependsOn": [],
+      "ownedPaths": [
+        "flake.nix",
+        "flake.lock",
+        "lean-toolchain",
+        "lakefile.lean",
+        "lake-manifest.json",
+        ".gitignore",
+        "AGENTS.md",
+        "LICENSE",
+        "NOTICE",
+        "THIRD_PARTY.md",
+        "tests/smoke/"
+      ],
+      "profile": "Focused",
+      "workflow": "build-first",
+      "evidence": [
+        "nix develop -c lake build",
+        "nix develop -c lake env lean tests/smoke/Smoke.lean imports Protobuf and TransportLeanin.Client and compiles",
+        "flake.lock and lake-manifest.json pin sc-http-lean v0.33.0 (55ecb905), Lean-zh/protobuf v0.4.0 (406da52), LeanIn v0.34.1 and sc_tls v0.9.0",
+        "shell probes report lean 4.35.0, protoc version, go version, python3 version and cc"
+      ],
+      "commit": "build: scaffold the Lean package and pinned toolchain"
+    },
+    {
+      "id": "P1",
+      "title": "Pure gRPC protocol core",
+      "outcome": "Grpc is a pure core with no IO or protobuf dependency: status 0-16 plus unknown numeric preservation and raw grpc-status-details-bin bytes, validated ASCII and binary metadata with grpc-message percent and -bin base64 codecs, incremental 5-byte message framing across arbitrary DATA chunk boundaries, request head construction, response classification including trailers-only status in initial headers, grpc-timeout formatter/parser with injected clock, and an abstract transport-failure mapping table with coarse reset mapping.",
+      "dependsOn": [
+        "F0"
+      ],
+      "ownedPaths": [
+        "Grpc.lean",
+        "Grpc/",
+        "tests/core/"
+      ],
+      "profile": "Assurance",
+      "workflow": "build-first",
+      "evidence": [
+        "tests/core checks cover every status and header/HTTP-status rule, trailers-only, percent and base64 edge cases and malformed inputs",
+        "framing vectors cover every split point of a multi-message stream and reject reserved flags and oversized messages",
+        "golden request heads and timeout formatting/parsing with injected clock",
+        "checks use no sockets, peers or IO and pass with nix develop -c lake env lean --run tests/core/Check.lean"
+      ],
+      "commit": "grpc: add the pure protocol core"
+    },
+    {
+      "id": "T0",
+      "title": "Loopback gRPC and raw HTTP/2 TLS peers",
+      "outcome": "tests/peers provides a pinned offline-loopback gRPC interop peer serving unary, server-streaming, client-streaming and bidi shapes with metadata echo, non-OK status, trailers-only and deadline behavior, plus a raw HTTP/2 TLS peer helper for wire-level checks; certificates are generated per run, and the harness uses 127.0.0.1 ephemeral ports with no public network.",
+      "dependsOn": [
+        "F0"
+      ],
+      "ownedPaths": [
+        "tests/peers/"
+      ],
+      "profile": "Standard",
+      "workflow": "build-first",
+      "evidence": [
+        "peer build and self-test commands run from nix develop -c with vendored or flake-provided dependencies",
+        "gRPC peer exercises all four shapes, metadata echo, status errors, trailers-only and deadline expiry on an ephemeral loopback port",
+        "raw HTTP/2 TLS peer completes a handshake with a per-run generated certificate and records frames for wire assertions"
+      ],
+      "commit": "tests: add loopback gRPC and HTTP/2 TLS peers"
+    },
+    {
+      "id": "A1",
+      "title": "LeanIn call abstraction and unary client",
+      "outcome": "The GrpcLeanin package over TransportLeanin.Client v0.33.0 exposes a bidirectional-ready call abstraction (call options, metadata, owner-lane rule, bounded queue-backed body source whose blocked next wakes on caller stop/close, cancel/deadline, typed status errors, coarse reset mapping) and executes unary calls over TLS ALPN h2.",
+      "dependsOn": [
+        "F0",
+        "P1",
+        "T0"
+      ],
+      "consumes": [
+        "CORE",
+        "PEER"
+      ],
+      "ownedPaths": [
+        "packages/client-leanin/lakefile.lean",
+        "packages/client-leanin/GrpcLeanin/Call.lean",
+        "packages/client-leanin/GrpcLeanin/Channel.lean",
+        "packages/client-leanin/GrpcLeanin/Body.lean",
+        "packages/client-leanin/GrpcLeanin/Error.lean",
+        "packages/client-leanin/GrpcLeanin/Unary.lean",
+        "tests/client-unary/"
+      ],
+      "profile": "Assurance",
+      "workflow": "build-first",
+      "evidence": [
+        "unary loopback checks over TLS against the T0 gRPC peer cover OK, non-OK status, trailers-only, metadata echo, deadline expiry, caller cancel, oversized message, HTTP 404/503 mapping and unreachable server",
+        "foreign owner-lane calls are refused typed and not retried silently",
+        "body-source queue wakes a parked BodyReader.next on caller stop/close and late sends are refused",
+        "call abstraction types and operations cover send, closeSend, receive-next, terminal status and cancel/deadline for all four shapes"
+      ],
+      "commit": "transport: add the LeanIn call abstraction and unary client"
+    },
+    {
+      "id": "A2",
+      "title": "Streaming and bidirectional client",
+      "outcome": "GrpcLeanin exports the complete client surface and executes server-streaming, client-streaming and bidirectional RPCs over HTTPS HTTP/2 using .streaming with Request.bodySource and retainBody := false, incremental message decoding, credit/backpressure, half-close, per-stream cancel/deadline, and sibling isolation; the TLS interleaving contract and all streaming shapes pass against the loopback peers.",
+      "dependsOn": [
+        "F0",
+        "P1",
+        "T0",
+        "A1"
+      ],
+      "consumes": [
+        "CORE",
+        "PEER",
+        "CALL"
+      ],
+      "ownedPaths": [
+        "packages/client-leanin/GrpcLeanin.lean",
+        "packages/client-leanin/GrpcLeanin/Stream.lean",
+        "tests/client-streaming/"
+      ],
+      "profile": "Assurance",
+      "workflow": "build-first",
+      "evidence": [
+        "raw HTTP/2 TLS peer check confirms HTTPS .streaming + bodySource + retainBody := false delivers response head/data before request END_STREAM, emits .head/.data/.trailers/.end, withholds stream credit until data consumption, and keeps sibling/connection credit usable",
+        "trailers-only yields .head then .end with no .trailers and status in headers",
+        "cancel/deadline resets only that stream, finishes BodyGate, drops late offers, and caller stop/queue close unblocks a parked next; any .wantRead during write is reported with the peer trace",
+        "server-streaming, client-streaming and bidi checks against the gRPC peer cover echo, zero-message streams, half-close, backpressure, concurrent traffic and connection reuse"
+      ],
+      "commit": "transport: add streaming and bidirectional gRPC calls"
+    },
+    {
+      "id": "G1",
+      "title": "Message and service-stub codegen",
+      "outcome": "codegen contains protoc-gen-lean4-grpc, a protoc plugin that reads CodeGeneratorRequest and writes CodeGeneratorResponse, generates Lean message modules through Lean-zh/protobuf's protoc-gen-lean4 and emits deterministic service clients for all four RPC shapes against the CALL/STREAM surface with matching lean4_prefix module naming, unsafe-identifier and collision refusal, and compile-verified checked-in fixtures.",
+      "dependsOn": [
+        "F0",
+        "P1",
+        "A1",
+        "A2"
+      ],
+      "consumes": [
+        "CORE",
+        "CALL",
+        "STREAM"
+      ],
+      "ownedPaths": [
+        "codegen/",
+        "tests/codegen/"
+      ],
+      "profile": "Standard",
+      "workflow": "build-first",
+      "evidence": [
+        "protoc-gen-lean4-grpc generates fixtures from checked-in .proto inputs containing unary, server-streaming, client-streaming and bidi services",
+        "deterministic regeneration produces no diff and contains no timestamps or absolute paths",
+        "generated message modules compile under Lean 4.35.0 and generated service modules compile against GrpcLeanin",
+        "unsafe identifiers, name collisions and malformed requests produce a CodeGeneratorResponse error with a clean process exit"
+      ],
+      "commit": "codegen: add protobuf message and gRPC service stub generation"
+    },
+    {
+      "id": "U1",
+      "title": "sc-http-lean v0.34.0 pin and typed reset mapping",
+      "outcome": "The build pins sc-http-lean v0.34.0 across every manifest that resolves it; GrpcLeanin consumes the upstream #258 typed HTTP/2 stream/reset cause and replay-safe unprocessed predicate, maps CANCEL, REFUSED_STREAM, ENHANCE_YOUR_CALM and INADEQUATE_SECURITY reset codes to gRPC statuses without prose parsing, and records the cross-check of the upstream #259 HTTPS bidi contract.",
+      "dependsOn": [
+        "F0",
+        "A1",
+        "A2"
+      ],
+      "consumes": [
+        "CORE",
+        "CALL",
+        "STREAM"
+      ],
+      "ownedPaths": [
+        "lakefile.lean",
+        "flake.lock",
+        "lake-manifest.json",
+        "packages/client-leanin/lakefile.lean",
+        "packages/client-leanin/GrpcLeanin/Error.lean"
+      ],
+      "overlap": "serialize",
+      "overlapNote": "shares root pin manifests and Error.lean with F0/A1/A2, which land first; U1 is dispatched only after the upstream v0.34.0 pin is communicated",
+      "profile": "Standard",
+      "workflow": "build-first",
+      "evidence": [
+        "upstream sc-http-lean v0.34.0 tag exists and flake.lock plus lake-manifest.json materialize the pin",
+        "typed reset mapping checks cover CANCEL, REFUSED_STREAM, ENHANCE_YOUR_CALM, INADEQUATE_SECURITY and GOAWAY unprocessed classification on loopback peers",
+        "the mapping consumes typed Http.H2.ProtocolError values and contains no prose parsing",
+        "nix develop -c lake build and the client checks pass on the v0.34.0 pin"
+      ],
+      "commit": "transport: pin sc-http-lean v0.34.0 and map typed resets"
+    },
+    {
+      "id": "X1",
+      "title": "Generated client interop matrix and documentation",
+      "outcome": "The generated helloworld-shaped client runs against the interop peer over TLS HTTP/2 for all four RPC shapes on a reused connection, the interop matrix and upstream #259 cross-check outcome are recorded, and README.md documents the pinned versions, build and check commands with reproducible examples.",
+      "dependsOn": [
+        "T0",
+        "A1",
+        "A2",
+        "G1",
+        "U1"
+      ],
+      "consumes": [
+        "CORE",
+        "PEER",
+        "CALL",
+        "STREAM",
+        "GEN"
+      ],
+      "ownedPaths": [
+        "tests/interop/",
+        "README.md"
+      ],
+      "profile": "Standard",
+      "workflow": "build-first",
+      "evidence": [
+        "tests/interop runs a generated client through unary, server-streaming, client-streaming and bidi RPCs against the T0 gRPC peer over TLS on one connection",
+        "matrix rows cover metadata, non-OK status, trailers-only, deadline and cancel; no test hardcodes receive-window defaults",
+        "README commands are executed from a clean flake shell and match the recorded evidence",
+        "previous pinned checks and codegen regeneration checks pass on the final collector tip"
+      ],
+      "commit": "tests: add the generated client interop matrix and docs"
+    }
+  ]
+}
+```
