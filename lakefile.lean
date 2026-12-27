@@ -72,3 +72,11 @@ lean_exe «client-unary-check» where
   root := `Check
   srcDir := "tests/client-unary"
   moreLinkArgs := #["-luv", "-lssl", "-lcrypto"]
+
+/-- The loopback streaming client behavior check: one `PASS` or `FAIL` row per scenario over TLS
+ALPN h2 against the loopback fixtures. It is not a default target; the executable links libuv and
+OpenSSL for LeanIn and the TLS bridge. -/
+lean_exe «client-streaming-check» where
+  root := `StreamingCheck
+  srcDir := "tests/client-streaming"
+  moreLinkArgs := #["-luv", "-lssl", "-lcrypto"]
