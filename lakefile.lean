@@ -3,8 +3,7 @@ open Lake DSL
 
 /-!
 The `leanin-grpc` package: a gRPC client for Lean 4 on LeanIn. This root carries the pinned
-dependency graph and the compile-only smoke module; the pure `Grpc` core and the LeanIn client
-package arrive with their own work.
+dependency graph, the pure `Grpc` protocol core, and the compile-only smoke module.
 -/
 
 package «leanin-grpc» where
@@ -37,9 +36,15 @@ require protobuf from git "https://github.com/Lean-zh/protobuf.git" @ "v0.4.0"
 so its commit and input revision are recorded at the root of the manifest. -/
 require sc_tls from git "https://github.com/scidonia/sc-tls-lean.git" @ "v0.9.0"
 
+/-- The pure gRPC protocol core: status, metadata, framing, request head, response
+classification, and transport-failure mapping. -/
+@[default_target]
+lean_lib Grpc where
+  roots := #[`Grpc]
+
 /-- The compile-only smoke module. It imports `Protobuf` and `TransportLeanin.Client` so a
 plain `lake build` resolves and compiles the pinned dependency graph together with the smoke
-module's use of their public symbols. No production library lives at the root yet. -/
+module's use of their public symbols. -/
 @[default_target]
 lean_lib Smoke where
   srcDir := "tests/smoke"
