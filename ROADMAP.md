@@ -612,6 +612,34 @@ matrix and documentation.
           "basis": "boundary"
         }
       ]
+    },
+    {
+      "revision": 10,
+      "source": "#proposal",
+      "reason": "X1 interop matrix executes a generated client over TLS LeanIn; needs a linked lean_exe target in root lakefile.lean (established by A1/A2/U1 checks); U1 landed and no X1 item is in flight",
+      "changes": [
+        {
+          "item": "X1",
+          "field": "ownedPaths",
+          "kind": "ownership",
+          "from": [
+            "tests/interop",
+            "README.md",
+            "AGENTS.md",
+            "ROADMAP.md",
+            "THIRD_PARTY.md"
+          ],
+          "to": [
+            "tests/interop",
+            "README.md",
+            "AGENTS.md",
+            "ROADMAP.md",
+            "THIRD_PARTY.md",
+            "lakefile.lean"
+          ],
+          "basis": "boundary"
+        }
+      ]
     }
   ],
   "collector": "dag/grpc-client",
@@ -898,7 +926,8 @@ matrix and documentation.
         "README.md",
         "AGENTS.md",
         "ROADMAP.md",
-        "THIRD_PARTY.md"
+        "THIRD_PARTY.md",
+        "lakefile.lean"
       ],
       "profile": "Standard",
       "workflow": "build-first",
