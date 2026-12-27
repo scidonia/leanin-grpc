@@ -497,6 +497,34 @@ matrix and documentation.
           "basis": "boundary"
         }
       ]
+    },
+    {
+      "revision": 6,
+      "source": "#proposal",
+      "reason": "U1 pin bump must update flake.nix's sc-http-lean input URL (currently v0.33.0) alongside flake.lock/lakefile manifests; F0 landed and no U1 item is in flight",
+      "changes": [
+        {
+          "item": "U1",
+          "field": "ownedPaths",
+          "kind": "ownership",
+          "from": [
+            "lakefile.lean",
+            "flake.lock",
+            "lake-manifest.json",
+            "packages/client-leanin/lakefile.lean",
+            "packages/client-leanin/GrpcLeanin/Error.lean"
+          ],
+          "to": [
+            "lakefile.lean",
+            "flake.nix",
+            "flake.lock",
+            "lake-manifest.json",
+            "packages/client-leanin/lakefile.lean",
+            "packages/client-leanin/GrpcLeanin/Error.lean"
+          ],
+          "basis": "boundary"
+        }
+      ]
     }
   ],
   "collector": "dag/grpc-client",
@@ -740,6 +768,7 @@ matrix and documentation.
       ],
       "ownedPaths": [
         "lakefile.lean",
+        "flake.nix",
         "flake.lock",
         "lake-manifest.json",
         "packages/client-leanin/lakefile.lean",
