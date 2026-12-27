@@ -473,6 +473,30 @@ matrix and documentation.
           "basis": "boundary"
         }
       ]
+    },
+    {
+      "revision": 5,
+      "source": "#proposal",
+      "reason": "A2 streaming checks need a linked lean_exe target in root lakefile.lean (A1's unary check established lake env lean --run does not link LeanIn/sc_tls externs); A1 is landed and no A2 item is in flight",
+      "changes": [
+        {
+          "item": "A2",
+          "field": "ownedPaths",
+          "kind": "ownership",
+          "from": [
+            "packages/client-leanin/GrpcLeanin.lean",
+            "packages/client-leanin/GrpcLeanin/Stream.lean",
+            "tests/client-streaming"
+          ],
+          "to": [
+            "packages/client-leanin/GrpcLeanin.lean",
+            "packages/client-leanin/GrpcLeanin/Stream.lean",
+            "tests/client-streaming",
+            "lakefile.lean"
+          ],
+          "basis": "boundary"
+        }
+      ]
     }
   ],
   "collector": "dag/grpc-client",
@@ -658,7 +682,8 @@ matrix and documentation.
       "ownedPaths": [
         "packages/client-leanin/GrpcLeanin.lean",
         "packages/client-leanin/GrpcLeanin/Stream.lean",
-        "tests/client-streaming/"
+        "tests/client-streaming",
+        "lakefile.lean"
       ],
       "profile": "Assurance",
       "workflow": "build-first",
