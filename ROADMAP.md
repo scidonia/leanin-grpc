@@ -441,6 +441,38 @@ matrix and documentation.
           "basis": "boundary"
         }
       ]
+    },
+    {
+      "revision": 4,
+      "source": "#proposal",
+      "reason": "A1 must wire packages/client-leanin into the root Lake build; root lakefile.lean is owned by landed P1 and no A1/T0 item touches it",
+      "changes": [
+        {
+          "item": "A1",
+          "field": "ownedPaths",
+          "kind": "ownership",
+          "from": [
+            "packages/client-leanin/lakefile.lean",
+            "packages/client-leanin/GrpcLeanin/Call.lean",
+            "packages/client-leanin/GrpcLeanin/Channel.lean",
+            "packages/client-leanin/GrpcLeanin/Body.lean",
+            "packages/client-leanin/GrpcLeanin/Error.lean",
+            "packages/client-leanin/GrpcLeanin/Unary.lean",
+            "tests/client-unary"
+          ],
+          "to": [
+            "packages/client-leanin/lakefile.lean",
+            "packages/client-leanin/GrpcLeanin/Call.lean",
+            "packages/client-leanin/GrpcLeanin/Channel.lean",
+            "packages/client-leanin/GrpcLeanin/Body.lean",
+            "packages/client-leanin/GrpcLeanin/Error.lean",
+            "packages/client-leanin/GrpcLeanin/Unary.lean",
+            "tests/client-unary",
+            "lakefile.lean"
+          ],
+          "basis": "boundary"
+        }
+      ]
     }
   ],
   "collector": "dag/grpc-client",
@@ -595,7 +627,8 @@ matrix and documentation.
         "packages/client-leanin/GrpcLeanin/Body.lean",
         "packages/client-leanin/GrpcLeanin/Error.lean",
         "packages/client-leanin/GrpcLeanin/Unary.lean",
-        "tests/client-unary/"
+        "tests/client-unary",
+        "lakefile.lean"
       ],
       "profile": "Assurance",
       "workflow": "build-first",
