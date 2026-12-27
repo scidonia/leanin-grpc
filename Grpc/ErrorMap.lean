@@ -20,10 +20,11 @@ inductive TransportFailure where
 /--
 Map a transport failure to the gRPC status code reported for it.
 
-`streamReset` is a deliberately coarse row: the pinned transport facade flattens
-`RST_STREAM` error codes into prose and exposes no typed reset-cause value, so every
-stream reset maps to `unavailable` and the prose is not parsed. This mapping should
-revisit once a typed reset cause is available.
+`streamReset` is the legacy coarse row for `receiveFailed` transport failures: every such
+failure maps to `unavailable` and its detail prose is not parsed. Typed HTTP/2 protocol
+refusals carry `Http.H2.ProtocolError` through `GrpcLeanin.Error` instead: stream resets map
+by code (`0x8` cancelled, `0x7` unavailable, `0xb` resourceExhausted, `0xc` permissionDenied,
+other codes internal), and GOAWAY maps to `unavailable`.
 -/
 def mapTransportFailure : TransportFailure → StatusCode
   | .connectionLost => .unavailable

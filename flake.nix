@@ -16,7 +16,7 @@
     # behind each tag alongside lake-manifest.json, and `nix flake update` can be audited for
     # dependency drift without fetching a sibling checkout.
     sc-http-lean = {
-      url = "github:scidonia/sc-http-lean/v0.33.0";
+      url = "github:scidonia/sc-http-lean/v0.34.0";
       flake = false;
     };
 
