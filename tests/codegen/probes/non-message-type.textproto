@@ -1,0 +1,20 @@
+file_to_generate: "pkg/svc.proto"
+parameter: "lean4_prefix=CodegenFixture"
+proto_file {
+  name: "pkg/svc.proto"
+  package: "pkg"
+  message_type {
+    name: "Req"
+  }
+  enum_type {
+    name: "E"
+  }
+  service {
+    name: "S"
+    method {
+      name: "M"
+      input_type: ".pkg.E"
+      output_type: ".pkg.Req"
+    }
+  }
+}

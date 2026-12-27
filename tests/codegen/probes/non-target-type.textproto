@@ -1,0 +1,24 @@
+file_to_generate: "target.proto"
+parameter: "lean4_prefix=CodegenFixture"
+proto_file {
+  name: "target.proto"
+  package: "pkg"
+  message_type {
+    name: "Req"
+  }
+  service {
+    name: "S"
+    method {
+      name: "M"
+      input_type: ".pkg.Other"
+      output_type: ".pkg.Req"
+    }
+  }
+}
+proto_file {
+  name: "other.proto"
+  package: "pkg"
+  message_type {
+    name: "Other"
+  }
+}

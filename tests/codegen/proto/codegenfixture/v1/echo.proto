@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package codegenfixture.v1;
+
+import "codegenfixture/v1/common.proto";
+
+message EchoRequest {
+  string text = 1;
+}
+
+message EchoReply {
+  string text = 1;
+}
+
+message Outer {
+  message Nested {
+    string value = 1;
+  }
+
+  string name = 1;
+}
+
+service EchoService {
+  rpc SayHello (EchoRequest) returns (EchoReply);
+  rpc Watch (SharedRequest) returns (stream SharedReply);
+  rpc Upload (stream EchoRequest) returns (EchoReply);
+  rpc Chat (stream Outer.Nested) returns (stream EchoReply);
+}

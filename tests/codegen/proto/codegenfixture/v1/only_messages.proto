@@ -1,0 +1,7 @@
+syntax = "proto3";
+
+package codegenfixture.v1;
+
+message OnlyMessage {
+  string value = 1;
+}

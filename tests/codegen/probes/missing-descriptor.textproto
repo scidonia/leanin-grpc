@@ -1,0 +1,5 @@
+file_to_generate: "missing.proto"
+parameter: "lean4_prefix=CodegenFixture"
+proto_file {
+  name: "present.proto"
+}
