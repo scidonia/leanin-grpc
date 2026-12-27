@@ -525,6 +525,35 @@ matrix and documentation.
           "basis": "boundary"
         }
       ]
+    },
+    {
+      "revision": 7,
+      "source": "#proposal",
+      "reason": "U1 evidence requires loopback typed reset mapping checks; add tests/reset/ to U1 scope before further work",
+      "changes": [
+        {
+          "item": "U1",
+          "field": "ownedPaths",
+          "kind": "scope",
+          "from": [
+            "lakefile.lean",
+            "flake.nix",
+            "flake.lock",
+            "lake-manifest.json",
+            "packages/client-leanin/lakefile.lean",
+            "packages/client-leanin/GrpcLeanin/Error.lean"
+          ],
+          "to": [
+            "lakefile.lean",
+            "flake.nix",
+            "flake.lock",
+            "lake-manifest.json",
+            "packages/client-leanin/lakefile.lean",
+            "packages/client-leanin/GrpcLeanin/Error.lean",
+            "tests/reset"
+          ]
+        }
+      ]
     }
   ],
   "collector": "dag/grpc-client",
@@ -772,7 +801,8 @@ matrix and documentation.
         "flake.lock",
         "lake-manifest.json",
         "packages/client-leanin/lakefile.lean",
-        "packages/client-leanin/GrpcLeanin/Error.lean"
+        "packages/client-leanin/GrpcLeanin/Error.lean",
+        "tests/reset"
       ],
       "overlap": "serialize",
       "overlapNote": "shares root pin manifests and Error.lean with F0/A1/A2, which land first; U1 is dispatched only after the upstream v0.34.0 pin is communicated",
