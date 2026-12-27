@@ -418,6 +418,29 @@ matrix and documentation.
           "basis": "boundary"
         }
       ]
+    },
+    {
+      "revision": 3,
+      "source": "#proposal",
+      "reason": "P1 wiki doc-gap: X1 final documentation must own AGENTS.md build/check commands and ROADMAP status/API prose; both stale after P1 lands",
+      "changes": [
+        {
+          "item": "X1",
+          "field": "ownedPaths",
+          "kind": "ownership",
+          "from": [
+            "tests/interop",
+            "README.md"
+          ],
+          "to": [
+            "tests/interop",
+            "README.md",
+            "AGENTS.md",
+            "ROADMAP.md"
+          ],
+          "basis": "boundary"
+        }
+      ]
     }
   ],
   "collector": "dag/grpc-client",
@@ -695,8 +718,10 @@ matrix and documentation.
         "GEN"
       ],
       "ownedPaths": [
-        "tests/interop/",
-        "README.md"
+        "tests/interop",
+        "README.md",
+        "AGENTS.md",
+        "ROADMAP.md"
       ],
       "profile": "Standard",
       "workflow": "build-first",
