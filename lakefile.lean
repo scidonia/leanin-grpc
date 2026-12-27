@@ -42,6 +42,21 @@ classification, and transport-failure mapping. -/
 lean_lib Grpc where
   roots := #[`Grpc]
 
+private def grpcLeaninRootPresent : Bool :=
+  run_io do
+    return ← (__dir__ / "packages" / "client-leanin" / "GrpcLeanin.lean").pathExists
+
+/-- The LeanIn gRPC client adapter modules. Submodules (the call, channel, body, error, and unary
+modules, plus a later `GrpcLeanin/Stream.lean`) are discovered from `packages/client-leanin`; the
+root `GrpcLeanin.lean` joins the build once present (reconfigure Lake once if its cached lakefile
+configuration predates the file). -/
+@[default_target]
+lean_lib GrpcLeanin where
+  srcDir := "packages/client-leanin"
+  roots := #[`GrpcLeanin]
+  globs := #[.submodules `GrpcLeanin] ++
+    (if grpcLeaninRootPresent then #[.one `GrpcLeanin] else #[])
+
 /-- The compile-only smoke module. It imports `Protobuf` and `TransportLeanin.Client` so a
 plain `lake build` resolves and compiles the pinned dependency graph together with the smoke
 module's use of their public symbols. -/
@@ -49,3 +64,11 @@ module's use of their public symbols. -/
 lean_lib Smoke where
   srcDir := "tests/smoke"
   roots := #[`Smoke]
+
+/-- The loopback client behavior check: one `PASS` or `FAIL` row per scenario over TLS ALPN h2
+against the loopback fixtures. It is not a default target; the executable links libuv and OpenSSL
+for LeanIn and the TLS bridge. -/
+lean_exe «client-unary-check» where
+  root := `Check
+  srcDir := "tests/client-unary"
+  moreLinkArgs := #["-luv", "-lssl", "-lcrypto"]
