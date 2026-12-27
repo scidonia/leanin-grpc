@@ -400,6 +400,32 @@ matrix and documentation.
 ```json
 {
   "version": 2,
+  "amendments": [
+    {
+      "revision": 2,
+      "source": "#proposal",
+      "reason": "P1 adds the Grpc Lake target in lakefile.lean, which F0 owned and landed; no item is in flight",
+      "changes": [
+        {
+          "item": "P1",
+          "field": "ownedPaths",
+          "kind": "ownership",
+          "from": [
+            "Grpc.lean",
+            "Grpc",
+            "tests/core"
+          ],
+          "to": [
+            "Grpc.lean",
+            "Grpc",
+            "tests/core",
+            "lakefile.lean"
+          ],
+          "basis": "boundary"
+        }
+      ]
+    }
+  ],
   "collector": "dag/grpc-client",
   "base": "main",
   "merge": "merge",
@@ -499,8 +525,9 @@ matrix and documentation.
       ],
       "ownedPaths": [
         "Grpc.lean",
-        "Grpc/",
-        "tests/core/"
+        "Grpc",
+        "tests/core",
+        "lakefile.lean"
       ],
       "profile": "Assurance",
       "workflow": "build-first",
