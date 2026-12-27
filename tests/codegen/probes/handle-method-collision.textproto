@@ -1,0 +1,26 @@
+file_to_generate: "watch.proto"
+parameter: "lean4_prefix=CodegenFixture"
+proto_file {
+  name: "watch.proto"
+  package: "pkg"
+  message_type {
+    name: "Req"
+  }
+  message_type {
+    name: "Reply"
+  }
+  service {
+    name: "EchoService"
+    method {
+      name: "Watch"
+      input_type: ".pkg.Req"
+      output_type: ".pkg.Reply"
+      server_streaming: true
+    }
+    method {
+      name: "WatchStream"
+      input_type: ".pkg.Req"
+      output_type: ".pkg.Reply"
+    }
+  }
+}

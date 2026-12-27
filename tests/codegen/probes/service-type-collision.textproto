@@ -1,0 +1,12 @@
+file_to_generate: "a.proto"
+parameter: "lean4_prefix=CodegenFixture"
+proto_file {
+  name: "a.proto"
+  package: "pkg"
+  message_type {
+    name: "EchoServiceClient"
+  }
+  service {
+    name: "EchoService"
+  }
+}

@@ -1,0 +1,5 @@
+file_to_generate: "a.proto"
+parameter: "lean4_prefix=bad-prefix"
+proto_file {
+  name: "a.proto"
+}

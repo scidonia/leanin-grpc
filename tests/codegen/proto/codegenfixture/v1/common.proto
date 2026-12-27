@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package codegenfixture.v1;
+
+message SharedRequest {
+  string text = 1;
+}
+
+message SharedReply {
+  string text = 1;
+}
