@@ -57,6 +57,13 @@ lean_lib GrpcLeanin where
   globs := #[.submodules `GrpcLeanin] ++
     (if grpcLeaninRootPresent then #[.one `GrpcLeanin] else #[])
 
+/-- The generated interop fixture modules: `helloworld.lean` (messages) and
+`helloworldGrpc.lean` (the `Interop` client and streaming handles). The explicit roots pin the two
+checked-in generated modules. -/
+lean_lib InteropGenerated where
+  srcDir := "tests/interop/generated"
+  roots := #[`Interop.helloworld, `Interop.helloworldGrpc]
+
 /-- The compile-only smoke module. It imports `Protobuf` and `TransportLeanin.Client` so a
 plain `lake build` resolves and compiles the pinned dependency graph together with the smoke
 module's use of their public symbols. -/
@@ -87,4 +94,12 @@ libuv and OpenSSL for LeanIn and the TLS bridge. -/
 lean_exe «reset-check» where
   root := `ResetCheck
   srcDir := "tests/reset"
+  moreLinkArgs := #["-luv", "-lssl", "-lcrypto"]
+
+/-- The generated-client interop matrix: one `PASS` or `FAIL` row per row over TLS ALPN h2
+against the loopback gRPC peer on one reused channel. It is not a default target; the executable
+links libuv and OpenSSL for LeanIn and the TLS bridge. -/
+lean_exe «interop-check» where
+  root := `interop.Check
+  srcDir := "tests"
   moreLinkArgs := #["-luv", "-lssl", "-lcrypto"]
