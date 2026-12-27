@@ -1,0 +1,30 @@
+# Third-party software
+
+This package depends on the following Lean packages, fetched by Lake at the pinned git
+revisions recorded in `lake-manifest.json` and `flake.lock`. No third-party source is vendored in
+this repository at this stage.
+
+## Lean dependencies
+
+| Package | Upstream | Version | Commit | License |
+| --- | --- | --- | --- | --- |
+| `sc-http-lean` | <https://github.com/scidonia/sc-http-lean> | `v0.33.0` | `55ecb905da71ba356c24df17735f8a45f51f22c6` | Apache License 2.0 |
+| `transport-leanin` (subpackage of `sc-http-lean`) | <https://github.com/scidonia/sc-http-lean/tree/v0.33.0/packages/transport-leanin> | `v0.33.0` | `55ecb905da71ba356c24df17735f8a45f51f22c6` | Apache License 2.0 |
+| `leanin` | <https://github.com/scidonia/leanin> | `v0.34.1` | `8fd028ee28d00368e40c2fcfad1c31258f4ef099` | Apache License 2.0 |
+| `sc_tls` | <https://github.com/scidonia/sc-tls-lean> | `v0.9.0` | `d6496a88f9a08288b9fb418a40144095175deb86` | Apache License 2.0 |
+| `protobuf` (Lean-zh/protobuf) | <https://github.com/Lean-zh/protobuf> | `v0.4.0` | `406da521c0ebb47207be28e3d9ef738de95a4dd3` | MIT |
+| `binary` (Lean-zh/binary) | <https://github.com/Lean-zh/binary> | pinned git revision | `c1adb7380ea3a538cd800bc5974a1fa05d8b488e` | MIT |
+
+`transport-leanin` requires `leanin` and `sc_tls` transitively; `protobuf` requires `binary`
+transitively. Each upstream package carries its own license text in its source tree.
+
+## Reference-only prior art
+
+- Project: `lean-grpc`
+- Copyright: © 2026, Riley Betts Ltd (rileybetts.ai)
+- Upstream: <https://github.com/RileyBetts/lean-grpc>
+- License: Apache License 2.0
+
+`RileyBetts/lean-grpc` is prior art for the gRPC mapping, status and interop vectors, and
+generated stub shape. It is not a Lake dependency of this package, and no files from it are
+adapted or copied at this stage.

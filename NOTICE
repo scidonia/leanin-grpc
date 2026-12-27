@@ -1,0 +1,23 @@
+leanin-grpc
+Copyright 2026 Scidonia Limited
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+This product depends on third-party Lean packages that are fetched by Lake at pinned
+revisions: sc-http-lean (Apache License 2.0), including its transport-leanin subpackage
+with LeanIn (Apache License 2.0) and sc_tls (Apache License 2.0); and Lean-zh/protobuf
+(MIT), including Lean-zh/binary (MIT). `THIRD_PARTY.md` records the pinned versions,
+commits, and licenses.
+
+No code from RileyBetts/lean-grpc is adapted or included in this repository at this
+stage; that project is referenced only as prior art for the gRPC design.
