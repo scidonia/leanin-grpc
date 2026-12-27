@@ -19,10 +19,15 @@ and libraries, `pkg-config`, and the treefmt wrapper.
 
 ## Build and checks
 
-- This root package carries the pinned dependency graph and a compile-only smoke module under
-  `tests/smoke/`. There are no production Lean modules at the root yet.
-- `nix develop "path:$PWD" -c lake build` builds the pinned dependencies and the `Smoke` module,
-  which imports `Protobuf` and `TransportLeanin.Client` and checks public symbols from both.
+- The root package carries the pinned dependency graph, the pure `Grpc` protocol core (no `IO`,
+  no transport adapter, no protobuf dependency), the `GrpcLeanin` adapter over
+  `TransportLeanin.Client` (`packages/client-leanin/`), the compile-only `Smoke` module, and the
+  checked-in generated interop modules (`InteropGenerated`). The root `lakefile.lean` targets are
+  `Grpc`, `GrpcLeanin`, and `Smoke` as default targets, plus `InteropGenerated`, `client-unary-check`,
+  `client-streaming-check`, `reset-check`, and `interop-check`.
+- `nix develop "path:$PWD" -c lake build` builds the pinned dependencies, the default libraries,
+  and the `Smoke` module, which imports `Protobuf` and `TransportLeanin.Client` and checks public
+  symbols from both.
 - The smoke file compiles on its own once the build has materialized the dependency oleans:
 
   ```bash
@@ -36,16 +41,70 @@ and libraries, `pkg-config`, and the treefmt wrapper.
   produces it, the dev shell's `lean` entry loads that library for a plain
   `lake env lean <file>` elaboration; an explicit `--load-dynlib` flag still works.
 
+Pure checks, shape checks, and loopback checks (all from the repository root):
+
+```bash
+# Pure gRPC core vectors; prints "grpc core checks passed".
+nix develop "path:$PWD" -c lake env lean --run tests/core/Check.lean
+
+# Compile-only shape checks of the exported client surfaces.
+nix develop "path:$PWD" -c lake env lean tests/client-unary/ShapeCheck.lean
+nix develop "path:$PWD" -c lake env lean tests/client-streaming/ShapeCheck.lean
+
+# Loopback behavior checks over TLS ALPN h2 that print PASS/FAIL rows.
+nix develop "path:$PWD" -c bash -c 'lake build client-unary-check && lake exe client-unary-check'
+nix develop "path:$PWD" -c bash -c 'lake build client-streaming-check && lake exe client-streaming-check'
+nix develop "path:$PWD" -c bash -c 'lake build reset-check && lake exe reset-check'
+nix develop "path:$PWD" -c bash -c 'lake build interop-check && lake exe interop-check'
+
+# Typed reset mapping vectors; prints PASS T1..T4.
+nix develop "path:$PWD" -c lake env lean --run tests/reset/TypedCheck.lean
+
+# Loopback peers' own Go tests, offline with no module downloads.
+nix develop "path:$PWD" -c bash -c 'cd "$PWD/tests/peers" && GOPROXY=off GOSUMDB=off GOWORK=off GOTOOLCHAIN=local go test ./...'
+```
+
+`interop-check` drives the generated helloworld-shaped client against the loopback gRPC peer on
+one reused channel (`maxConnections := 1`) over TLS HTTP/2 and prints `PASS I1` … `PASS I10`;
+its rows and the upstream #259 cross-check are recorded in `tests/interop/interop.contract.md`.
+
+## Codegen and regeneration
+
+`codegen/` is a self-contained Lake package (`codegen/lakefile.lean`,
+`codegen/lake-manifest.json`) that builds `protoc-gen-lean4-grpc`; see `codegen/README.md` for
+naming and generated surface details. From the repository root:
+
+```bash
+# Build the service-stub protoc plugin.
+nix develop "path:$PWD" -c bash -c 'cd "$PWD/codegen" && lake build protoc-gen-lean4-grpc'
+
+# Codegen fixture checks: prints PASS build, determinism, surface, compile, errors.
+nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/codegen/check.sh all'
+
+# Regenerate codegen fixtures, then confirm the checked-in tree is unchanged.
+nix develop "path:$PWD" -c bash -c 'cd "$PWD" && codegen/generate.sh --out tests/codegen/fixtures'
+nix develop "path:$PWD" -c bash -c 'cd "$PWD" && git diff --exit-code -- tests/codegen/fixtures'
+
+# Regenerate the checked-in interop stubs and check determinism;
+# --check prints "PASS interop-generate".
+nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/interop/generate.sh'
+nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/interop/generate.sh --check'
+```
+
 ## Dependencies
 
 The package pins the following sources by git tag; `lake-manifest.json` records the commit each
 tag resolves to, and `flake.lock` records the same commits as non-flake inputs:
 
-- `sc-http-lean` `v0.33.0` (`55ecb905`), including its `transport-leanin` subpackage, which
-  requires LeanIn `v0.34.1` (`8fd028ee`) and `sc_tls` `v0.9.0` (`d6496a88`).
+- `sc-http-lean` `v0.34.0` (`cff057467fd38cd71c49d1e35ba64775f06e69f1`), including its
+  `transport-leanin` subpackage at the same tag and commit, which requires LeanIn `v0.34.1`
+  (`8fd028ee`) and `sc_tls` `v0.9.0` (`d6496a88`).
 - `Lean-zh/protobuf` `v0.4.0` (`406da52`), which requires `Lean-zh/binary` at its pinned
   revision (`c1adb738`).
 
-The dependency sources are fetched from their git URLs by Lake; no sibling checkout is used. A
-tag or revision change requires updating both files and re-running the build and smoke compile
-above.
+`codegen/lake-manifest.json` pins `Lean-zh/protobuf` `v0.4.0`
+(`406da521c0ebb47207be28e3d9ef738de95a4dd3`) for the generator package. Root
+`lake-manifest.json`, `flake.lock`, and `codegen/lake-manifest.json` are the materialized pins:
+a tag or revision change must update every manifest that resolves it, then rerun the build, the
+smoke compile, and the checks above. The dependency sources are fetched from their git URLs by
+Lake; no sibling checkout is used.

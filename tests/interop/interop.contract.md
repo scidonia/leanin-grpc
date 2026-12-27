@@ -216,6 +216,12 @@ binary details bytes unrelated to 65,535/65,536; no row asserts a window size, p
   `ST1`, `ST2`, `ST3`, `ST4`, `ST5`, `ST6`, `ST7`, `ST8`, `ST9`, `ST10`, `ST11`, `ST12`,
   `RT1`, `RT2`, `RT3`, `RT4`, `RT5`. The HTTPS bidi rows printed `ST8 wantRead: none observed`
   and `RT5 wantRead: none observed`; no `.wantRead`-during-write failure was observed.
+- **Rerun at the final-tree revision:** the same command was rerun at HEAD
+  `d0334339dc6ca6fd9a82eaeb38cac8a3f301a688` with the uncommitted Slice 2 documentation changes
+  present in the working tree (`M AGENTS.md`, `M ROADMAP.md`, `M THIRD_PARTY.md`, `?? README.md`);
+  exit status 0, `PASS ST1` through `PASS ST12` and `PASS RT1` through `PASS RT5`, with
+  `ST8 wantRead: none observed` before `PASS ST8` and `RT5 wantRead: none observed` before
+  `PASS RT5`; same outcome.
 - **Limit:** this is the local project check over loopback TLS ALPN `h2`; the upstream C-peer
   contract executable itself was not invoked for this cross-check.
 
@@ -265,41 +271,80 @@ with the built dependency cache symlinked as `<tmp>/.lake`, and all commands bel
 
 ## README command verification
 
-Each command below is executed from the repository root in the flake shell exactly as shown in
-`README.md`. Outcomes are updated after the final-tree run.
+Each command below is copied exactly as shown in `README.md` and was executed from the repository
+root through the flake shell. All runs used the final-tree revision: HEAD
+`d0334339dc6ca6fd9a82eaeb38cac8a3f301a688` with the uncommitted Slice 2 documentation changes
+present in the working tree (`M AGENTS.md`, `M ROADMAP.md`, `M THIRD_PARTY.md`, `?? README.md`).
+The `leanin-grpc: Lean (version 4.35.0, ...)` line emitted by the flake shell hook is omitted from
+the outputs below.
 
-1. Build:
-   `nix develop "path:$PWD" -c lake build` — pending final-tree run.
-2. Interop matrix:
-   `nix develop "path:$PWD" -c bash -c 'lake build interop-check && lake exe interop-check'` —
-   pending final-tree run (expect exit 0 and `PASS I1` … `PASS I10`, no `FAIL` rows).
-3. Interop regeneration determinism:
-   `nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/interop/generate.sh --check'` —
-   pending final-tree run (expect exit 0, checked-in generated files unchanged).
-4. Pure core check:
-   `nix develop "path:$PWD" -c lake env lean --run tests/core/Check.lean` — pending final-tree run.
-5. Shape checks:
-   `nix develop "path:$PWD" -c lake env lean tests/client-unary/ShapeCheck.lean` and
-   `nix develop "path:$PWD" -c lake env lean tests/client-streaming/ShapeCheck.lean` — pending
-   final-tree run.
-6. Client unary check:
-   `nix develop "path:$PWD" -c bash -c 'lake build client-unary-check && lake exe client-unary-check'`
-   — pending final-tree run.
-7. Client streaming check:
-   `nix develop "path:$PWD" -c bash -c 'lake build client-streaming-check && lake exe client-streaming-check'`
-   — pending final-tree run (expect all ST/RT rows PASS and `ST8 wantRead: none observed`,
-   `RT5 wantRead: none observed`).
-8. Reset checks:
-   `nix develop "path:$PWD" -c bash -c 'lake build reset-check && lake exe reset-check'` and
-   `nix develop "path:$PWD" -c lake env lean --run tests/reset/TypedCheck.lean` — pending
-   final-tree run.
-9. Peers offline tests:
-   `nix develop "path:$PWD" -c bash -c 'cd "$PWD/tests/peers" && GOPROXY=off GOSUMDB=off GOWORK=off GOTOOLCHAIN=local go test ./...'`
-   — pending final-tree run.
-10. Codegen checks and regeneration:
-    `nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/codegen/check.sh all'` and
-    `nix develop "path:$PWD" -c bash -c 'cd "$PWD" && codegen/generate.sh --out tests/codegen/fixtures'`,
-    then `git diff --exit-code -- tests/codegen/fixtures` — pending final-tree run (expect no diff).
-11. No receive-window defaults:
-    `grep -RniE '65535|65536|WINDOW_UPDATE|window size' tests/interop/Check.lean tests/interop/generated`
-    — pending final-tree run (expect no matches).
+### Build and smoke compile
+
+- `nix develop "path:$PWD" -c lake build` — exit 0; `Build completed successfully (514 jobs).`
+- `nix develop "path:$PWD" -c lake env lean tests/smoke/Smoke.lean` — exit 0; no compiler output.
+
+### Pure core and shape checks
+
+- `nix develop "path:$PWD" -c lake env lean --run tests/core/Check.lean` — exit 0;
+  `grpc core checks passed`.
+- `nix develop "path:$PWD" -c lake env lean tests/client-unary/ShapeCheck.lean` — exit 0; no
+  compiler output.
+- `nix develop "path:$PWD" -c lake env lean tests/client-streaming/ShapeCheck.lean` — exit 0; no
+  compiler output.
+
+### Loopback checks (TLS ALPN `h2`)
+
+- `nix develop "path:$PWD" -c bash -c 'lake build client-unary-check && lake exe client-unary-check'`
+  — exit 0; `PASS U1` through `PASS U14` (all fourteen rows printed `PASS`).
+- `nix develop "path:$PWD" -c bash -c 'lake build client-streaming-check && lake exe client-streaming-check'`
+  — exit 0; `PASS ST1` through `PASS ST12` and `PASS RT1` through `PASS RT5`, with
+  `ST8 wantRead: none observed` printed before `PASS ST8` and `RT5 wantRead: none observed`
+  printed before `PASS RT5`.
+- `nix develop "path:$PWD" -c bash -c 'lake build reset-check && lake exe reset-check'` — exit 0;
+  `PASS R1` through `PASS R7`.
+- `nix develop "path:$PWD" -c lake env lean --run tests/reset/TypedCheck.lean` — exit 0;
+  `PASS T1` through `PASS T4`.
+- `nix develop "path:$PWD" -c bash -c 'lake build interop-check && lake exe interop-check'` —
+  exit 0; `PASS I1` through `PASS I10`, no `FAIL` rows.
+
+### Offline peer tests
+
+- `nix develop "path:$PWD" -c bash -c 'cd "$PWD/tests/peers" && GOPROXY=off GOSUMDB=off GOWORK=off GOTOOLCHAIN=local go test ./...'`
+  — exit 0; `ok leanin-grpc/tests/peers`, `ok leanin-grpc/tests/peers/internal/h2`, with
+  `[no test files]` for `leanin-grpc/tests/peers/cmd/grpcpeer` and
+  `leanin-grpc/tests/peers/cmd/rawpeer`.
+
+### Codegen package and regression checks
+
+- `nix develop "path:$PWD" -c bash -c 'cd "$PWD/codegen" && lake build protoc-gen-lean4-grpc'`
+  — exit 0; `Build completed successfully (132 jobs).`
+- `nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/codegen/check.sh all'` — exit 0;
+  `PASS build`, `PASS determinism`, `PASS surface`, `PASS compile`, `PASS errors`.
+- `nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/interop/generate.sh --check'` —
+  exit 0; `PASS interop-generate`.
+
+### Reproducible examples
+
+- `nix develop "path:$PWD" -c bash -c 'lake build interop-check && lake exe interop-check'` —
+  exit 0; `PASS I1` through `PASS I10`, no `FAIL` rows (same command as the loopback interop
+  row above).
+- `nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/interop/generate.sh'` — exit 0; no
+  output; checked-in generated modules left unchanged, as confirmed by the `--check` and
+  `git diff` commands below.
+- `nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/interop/generate.sh --check'` —
+  exit 0; `PASS interop-generate`.
+- `nix develop "path:$PWD" -c bash -c 'cd "$PWD" && git diff --exit-code -- tests/interop/generated'`
+  — exit 0; no output.
+- `nix develop "path:$PWD" -c bash -c 'cd "$PWD" && codegen/generate.sh --out tests/codegen/fixtures'`
+  — exit 0; no output.
+- `nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/codegen/check.sh all'` — exit 0;
+  `PASS build`, `PASS determinism`, `PASS surface`, `PASS compile`, `PASS errors`.
+- `nix develop "path:$PWD" -c bash -c 'cd "$PWD" && git diff --exit-code -- tests/codegen/fixtures'`
+  — exit 0; no output.
+
+### Confirm no receive-window defaults are asserted
+
+- `nix develop "path:$PWD" -c bash -c '! grep -RniE "65535|65536|WINDOW_UPDATE|window size" tests/interop/Check.lean tests/interop/generated'`
+  — exit 0; no output. The equivalent direct
+  `grep -RniE '65535|65536|WINDOW_UPDATE|window size' tests/interop/Check.lean tests/interop/generated`
+  exited 1 with no matches.
