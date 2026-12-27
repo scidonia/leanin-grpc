@@ -19,11 +19,11 @@ package «client-leanin» where
 /-- The parent package carrying the pure `Grpc` protocol core. -/
 require «leanin-grpc» from "../.."
 
-/-- The shared HTTP package and its H2/TLS core, pinned to `v0.33.0`. -/
-require http from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.33.0"
+/-- The shared HTTP package and its H2/TLS core, pinned to `v0.34.0`. -/
+require http from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.34.0"
 
 /-- The LeanIn HTTP/2 and TLS client adapter. -/
-require «transport-leanin» from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.33.0" / "packages/transport-leanin"
+require «transport-leanin» from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.34.0" / "packages/transport-leanin"
 
 /-- LeanIn, pinned to the same `v0.34.1` tag as the adapter. -/
 require leanin from git "https://github.com/scidonia/leanin" @ "v0.34.1"

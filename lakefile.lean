@@ -14,13 +14,13 @@ package «leanin-grpc» where
   licenseFiles := #["LICENSE", "NOTICE"]
   fixedToolchain := true
 
-/-- The shared HTTP package and its H2/TLS core. Pinned to the `v0.33.0` release tag;
+/-- The shared HTTP package and its H2/TLS core. Pinned to the `v0.34.0` release tag;
 `lake-manifest.json` records the commit the tag resolves to. -/
-require http from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.33.0"
+require http from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.34.0"
 
 /-- The LeanIn HTTP/2 and TLS client adapter, a package of `sc-http-lean`. It pins LeanIn
 `v0.34.1` and `sc_tls` `v0.9.0` in turn; `lake-manifest.json` records all three commits. -/
-require «transport-leanin» from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.33.0" / "packages/transport-leanin"
+require «transport-leanin» from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.34.0" / "packages/transport-leanin"
 
 /-- LeanIn, declared directly at the same tag `transport-leanin` requires. LeanIn's lakefile
 requires its local `leanin-core` subpackage by path, so a direct pin resolves that path package
@@ -79,4 +79,12 @@ OpenSSL for LeanIn and the TLS bridge. -/
 lean_exe «client-streaming-check» where
   root := `StreamingCheck
   srcDir := "tests/client-streaming"
+  moreLinkArgs := #["-luv", "-lssl", "-lcrypto"]
+
+/-- The loopback reset-mapping and GOAWAY behavior check: one `PASS` or `FAIL` row per scenario
+over TLS ALPN h2 against the loopback fixture. It is not a default target; the executable links
+libuv and OpenSSL for LeanIn and the TLS bridge. -/
+lean_exe «reset-check» where
+  root := `ResetCheck
+  srcDir := "tests/reset"
   moreLinkArgs := #["-luv", "-lssl", "-lcrypto"]

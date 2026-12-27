@@ -1,4 +1,5 @@
 import Grpc
+import Http.H2.Exchange
 import Http.Session.Transport
 import TransportLeanin.Error
 import TransportLeanin.Client.Error
@@ -22,6 +23,7 @@ inductive ErrorCause where
   | deadline
   | bodyLimit (limit : Nat)
   | call (detail : String)
+  | streamProtocol (error : Http.H2.ProtocolError)
 deriving Repr
 
 /-- A typed gRPC client failure: a response status with metadata, an owner-lane refusal, or a
@@ -63,6 +65,25 @@ private def transportErrorDetail : TransportLeanin.Error → String
   | .protocolFailed failure => s!"protocol failure: {reprStr failure}"
   | .cleanupFailed detail => detail
 
+/-- Map one typed HTTP/2 protocol refusal onto a gRPC status code and a constructed detail line.
+The mapping matches constructors and numeric reset codes only; no prose is parsed. -/
+def Error.mapProtocolError (error : Http.H2.ProtocolError) : Grpc.StatusCode × String :=
+  match error with
+  | .reset 0x8 => (.cancelled, "HTTP/2 stream reset: CANCEL (0x8)")
+  | .reset 0x7 => (.unavailable, "HTTP/2 stream reset: REFUSED_STREAM (0x7)")
+  | .reset 0xB => (.resourceExhausted, "HTTP/2 stream reset: ENHANCE_YOUR_CALM (0xB)")
+  | .reset 0xC => (.permissionDenied, "HTTP/2 stream reset: INADEQUATE_SECURITY (0xC)")
+  | .reset code => (.internal, s!"HTTP/2 stream reset: error code {code}")
+  | .goAway code lastStreamId =>
+      (.unavailable, s!"HTTP/2 GOAWAY: error code {code}, last stream {lastStreamId}")
+  | error => (.internal, s!"HTTP/2 protocol refusal: {reprStr error}")
+
+/-- Map a client error carrying a typed HTTP/2 protocol refusal onto a gRPC status error that
+keeps the typed cause. -/
+private def mapStreamProtocol (error : Http.H2.ProtocolError) : Error :=
+  let (code, detail) := Error.mapProtocolError error
+  .status (Grpc.Status.error code detail) [] [] false (some (.streamProtocol error))
+
 /-- Map one adapter transport error onto the shared transport-failure table, preserving the
 adapter's detail text. The mapping is by constructor only; no prose is parsed. -/
 def Error.mapTransportError : TransportLeanin.Error → Grpc.TransportFailure × String
@@ -98,6 +119,7 @@ def Error.mapClientError : TransportLeanin.Client.Error → Error
   | .unboundContext => .ownerLane .unboundContext
   | .wrongWorker _ _ => .ownerLane .wrongWorker
   | .wrongExecutor => .ownerLane .wrongExecutor
+  | .streamProtocol error => mapStreamProtocol error
   | error =>
       let (failure, detail) := mapClientErrorPair error
       .status (Grpc.Status.error (Grpc.mapTransportFailure failure) detail)
@@ -118,6 +140,7 @@ def Error.mapStreamPolicyFailure :
   | .stream .deadline =>
       .status (Grpc.Status.error .deadlineExceeded "deadline exceeded")
         [] [] false (some .deadline)
+  | .stream (.transport (.streamProtocol error)) => mapStreamProtocol error
   | .stream (.transport error) =>
       let (failure, detail) := mapClientErrorPair error
       .status (Grpc.Status.error (Grpc.mapTransportFailure failure) detail)
@@ -140,5 +163,19 @@ def Error.mapStreamPolicyFailure :
   | .deliveryFailed detail =>
       let detail' := s!"subscription delivery failed: {detail}"
       .status (Grpc.Status.error .internal detail') [] [] false (some (.protocol detail'))
+
+/-- Whether a mapped error's typed HTTP/2 protocol cause proves the peer did not process
+`streamId`: `REFUSED_STREAM` (0x7) or a GOAWAY above the reported last-stream identifier.
+Every other cause is `false`. -/
+def Error.unprocessedFor? (streamId : UInt32) : Error → Bool
+  | .status _ _ _ _ (some (.streamProtocol error)) =>
+      Http.Session.h2Unprocessed? streamId (.protocol error)
+  | _ => false
+
+/-- Whether a transport client error proves the peer left `streamId` unprocessed, delegating to
+the adapter's replay-safe predicate. -/
+def Error.clientUnprocessedFor? (streamId : UInt32)
+    (error : TransportLeanin.Client.Error) : Bool :=
+  TransportLeanin.Client.Error.unprocessedFor? streamId error
 
 end GrpcLeanin
