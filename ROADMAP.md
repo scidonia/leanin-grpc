@@ -308,38 +308,31 @@ clean flake shell, with the pins recorded.
 
 ## 5. Upstream follow-ups (sc-http-lean)
 
-Coordinated with the sc-http-lean maintainer: start on v0.33.0 (`55ecb905`) and move to v0.34.0
-when tagged. Both asks below were pulled into the v0.34.0 wave as issues **#258** and **#259**
-(dispatched as combined item N258), alongside #255/#256/#257; v0.34.0 releases when all land.
+Coordinated with the sc-http-lean maintainer. **sc-http-lean v0.34.0 was released at
+`cff057467fd38cd71c49d1e35ba64775f06e69f1`** (LeanIn v0.34.1, sc_tls v0.9.0); our build stays
+pinned to v0.33.0 (`55ecb905`) until **U1**, which bumps every manifest that resolves it and
+remains gated on A1/A2. The v0.34.0 wave carried #255/#256/#257 plus both gRPC asks (#258/#259,
+dispatched as N258).
 
-- **Typed HTTP/2 stream/reset cause in `TransportLeanin.Client` — #258, v0.34.0, not a v0.33.x
-  patch.** Adding a constructor to the public `Client.Error` inductive can break exhaustive
-  matches, so it ships in a minor release with contracts/docs. Agreed shape: preserve the typed
-  protocol value (`streamProtocol (error : Http.H2.ProtocolError)`, or `Http.H2.StreamError` if
-  hpack/transport classes are needed too; keep `h2ResponseFrameBudgetExceeded` for
-  `.tooManyFrames`), retain the existing human-facing `toString` detail, and add replay-safe
-  `unprocessed?` classification bound to the stream id matching `Http.Session.h2Unprocessed?`
-  (`REFUSED_STREAM` 0x7 true, GOAWAY above the handle's stream id true, everything else false).
-  Do not flatten to an integer or parse prose. We share a prototype `streamProtocol` patch against
-  v0.33.0 for comparison/adaptation; sc-http-lean owns the final contract/fix. The existing
-  `isResetStream` test helper in `TlsH2ClientContract` moves to the new constructor.
-- **HTTPS H2 `.streaming` + `Request.bodySource` + `retainBody := false` contract — #259, v0.34.0.**
-  sc-http-lean owns/registers it in `packages/transport-leanin/check/`; we send the Phase 0 draft
-  (or a `.wantRead` peer trace/reproducer) for cross-check. Expected rows: response `.head`/`.data`
-  before request `END_STREAM` while gated body pulls continue under credit; non-retaining
-  per-stream credit withheld until `.data` consumption/ack with sibling/connection credit usable;
-  trailers-only gives `.head` then `.end` with no `.trailers` and status in headers;
-  cancel/deadline resets only that stream, finishes `BodyGate`, stops late offers, and the
-  caller's stop/queue close unblocks `next` (do not require the adapter to interrupt a blocked
-  `BodyReader.next`); interleaved burst avoids `tlsWriteHeld`/`.wantRead`. A real `.wantRead`
-  during write on HTTPS bidi is treated as a bug to fix: report the exact peer trace/reproducer.
-  Early workaround if hit: small/backpressured request chunks, consume/ack response DATA
-  concurrently, avoid unmapped `postHandshakeAuth`, and classify write `.sendFailed` as retryable
-  at the gRPC layer.
-- **v0.34.0 wave:** #255 improves receive window/credit throughput (additive config/defaults),
-  #256 makes retaining `.streaming` `maxBodyBytes` incremental, #257 adds async embedding helpers,
-  #258 adds the typed reset cause and replay-safe predicate, #259 adds the HTTPS bidi contract. Do
-  not hardcode 65,535-byte windows or per-frame credit cadence.
+- **Typed HTTP/2 stream/reset cause in `TransportLeanin.Client` — #258, shipped in v0.34.0.**
+  `Client.Error` gains `streamProtocol (error : Http.H2.ProtocolError)` for peer protocol/reset
+  causes, keeping the human-facing `toString` detail and `h2ResponseFrameBudgetExceeded`;
+  `Error.unprocessedFor?` and the owner-checked `StreamHandle.unprocessed?` give replay-safe
+  classification for `REFUSED_STREAM` (reset 7) and GOAWAY above `lastStreamId`. Existing reset
+  assertions match `.streamProtocol (.reset code)`; the contract is
+  `transport-leanin-client-h2-protocol-error-contract`. U1 maps `CANCEL`, `REFUSED_STREAM`,
+  `ENHANCE_YOUR_CALM`, and `INADEQUATE_SECURITY` from the typed cause without parsing prose.
+- **HTTPS H2 `.streaming` + `Request.bodySource` + `retainBody := false` contract — #259, shipped
+  in v0.34.0.** `transport-leanin-https-h2-streaming-contract` drives a loopback TLS peer and pins
+  early `.head`/`.data` before request `END_STREAM` under credit, `WINDOW_UPDATE` timing and
+  sibling reuse, headers-only (`.head` then `.end`, no `.trailers`), cancel/deadline scoping with
+  a parked reader, and a TLS KeyUpdate burst probe. `.wantRead` during write did not reproduce on
+  either schedule; no production TLS fix is claimed. Caller note remains: cancel/deadline do not
+  force-interrupt a blocked `BodyReader.next`, so the adapter closes its queue/stop flag.
+- **v0.34.0 wave outcome:** #255 receive window/credit throughput, #256 incremental
+  `maxBodyBytes` on retaining `.streaming`, #257 async embedding helpers, #258 typed reset cause
+  and replay-safe predicate, #259 HTTPS bidi contract. Do not hardcode 65,535-byte windows or
+  per-frame credit cadence.
 
 ## 6. Deferred beyond the first client
 
@@ -393,7 +386,8 @@ when tagged. Both asks below were pulled into the v0.34.0 wave as issues **#258*
 ## 8. Work DAG
 
 The work DAG starts on `sc-http-lean` v0.33.0. Items F0, P1, T0, A1, A2 and G1 can proceed
-before the upstream pin. U1 is the wait point for sc-http-lean v0.34.0 (#258/#259): the conductor
+before the upstream pin. U1 is the pin-bump item for released sc-http-lean v0.34.0 (#258/#259):
+v0.34.0 is now available at `cff057467fd38cd71c49d1e35ba64775f06e69f1`; the conductor
 does not dispatch U1 until the v0.34.0 pin is communicated; X1 follows U1 and closes the interop
 matrix and documentation.
 
