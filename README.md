@@ -53,7 +53,7 @@ changed package), then rerun the build and checks below.
 - `tests/peers/` — loopback gRPC and raw HTTP/2 TLS peers and their Go tests.
 - `tests/client-unary/` — unary loopback check, shape check, and contract.
 - `tests/client-streaming/` — streaming/bidi loopback check, shape check, and contract.
-- `tests/reset/` — reset mapping loopback check and typed reset check.
+- `tests/reset/` — reset mapping loopback check, typed reset check, and contract.
 - `tests/codegen/` — codegen fixtures, probes, fixture compile check, and `check.sh`.
 - `tests/interop/` — proto, `generate.sh`, checked-in generated modules, `Check.lean`, and
   `interop.contract.md` (rows I1–I10 and the upstream #259 cross-check).
