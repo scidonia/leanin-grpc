@@ -96,11 +96,23 @@ def Deadline.remainingNanos (clock : Clock) (deadline : Deadline) : Nat :=
 def Deadline.expired (clock : Clock) (deadline : Deadline) : Bool :=
   decide (clock.nowNanos ≥ deadline.deadlineNanos)
 
+/-- The HTTP scheme carried on a gRPC request head. -/
+inductive Scheme where
+  | http
+  | https
+deriving Repr, BEq, DecidableEq
+
+/-- The wire spelling of a request scheme. -/
+def Scheme.toWire : Scheme → String
+  | .http => "http"
+  | .https => "https"
+
 /-- Call parameters for building a request head. -/
 structure RequestSpec where
   authority : String
   path : String
-  userAgent : String := "leanin-grpc/0.1.0"
+  scheme : Scheme := .https
+  userAgent : String := "leanin-grpc/0.2.0"
   metadata : List MetaEntry := []
   deadline : Option Deadline := none
   clock : Clock := { nowNanos := 0 }
@@ -128,7 +140,7 @@ def buildRequestHead (spec : RequestSpec) : Except String RequestHead :=
     | .ok entries =>
       let baseHeaders : List Header := [
         { name := ":method", value := "POST" },
-        { name := ":scheme", value := "https" },
+        { name := ":scheme", value := spec.scheme.toWire },
         { name := ":path", value := spec.path },
         { name := ":authority", value := spec.authority },
         { name := "content-type", value := "application/grpc" },

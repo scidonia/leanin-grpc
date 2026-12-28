@@ -24,7 +24,7 @@ and libraries, `pkg-config`, and the treefmt wrapper.
   `TransportLeanin.Client` (`packages/client-leanin/`), the compile-only `Smoke` module, and the
   checked-in generated interop modules (`InteropGenerated`). The root `lakefile.lean` targets are
   `Grpc`, `GrpcLeanin`, and `Smoke` as default targets, plus `InteropGenerated`, `client-unary-check`,
-  `client-streaming-check`, `reset-check`, and `interop-check`.
+  `client-streaming-check`, `reset-check`, `interop-check`, and `h2c-check`.
 - `nix develop "path:$PWD" -c lake build` builds the pinned dependencies, the default libraries,
   and the `Smoke` module, which imports `Protobuf` and `TransportLeanin.Client` and checks public
   symbols from both.
@@ -57,11 +57,17 @@ nix develop "path:$PWD" -c bash -c 'lake build client-streaming-check && lake ex
 nix develop "path:$PWD" -c bash -c 'lake build reset-check && lake exe reset-check'
 nix develop "path:$PWD" -c bash -c 'lake build interop-check && lake exe interop-check'
 
+# Loopback cleartext h2c check; prints PASS H1a, H1b, H2..H10, H11a, H11b, H12a, H12b.
+nix develop "path:$PWD" -c bash -c 'lake build h2c-check && lake exe h2c-check'
+
 # Typed reset mapping vectors; prints PASS T1..T4.
 nix develop "path:$PWD" -c lake env lean --run tests/reset/TypedCheck.lean
 
 # Loopback peers' own Go tests, offline with no module downloads.
 nix develop "path:$PWD" -c bash -c 'cd "$PWD/tests/peers" && GOPROXY=off GOSUMDB=off GOWORK=off GOTOOLCHAIN=local go test ./...'
+
+# Focused loopback cleartext Go peer contract; prints PASS G1..G6.
+nix develop "path:$PWD" -c bash -c 'cd "$PWD/tests/peers" && GOPROXY=off GOSUMDB=off GOWORK=off GOTOOLCHAIN=local go test -run "^TestCleartext" -v ./...'
 ```
 
 `interop-check` drives the generated helloworld-shaped client against the loopback gRPC peer on
@@ -96,11 +102,14 @@ nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/interop/generate.sh 
 The package pins the following sources by git tag; `lake-manifest.json` records the commit each
 tag resolves to, and `flake.lock` records the same commits as non-flake inputs:
 
-- `sc-http-lean` `v0.34.0` (`cff057467fd38cd71c49d1e35ba64775f06e69f1`), including its
-  `transport-leanin` subpackage at the same tag and commit, which requires LeanIn `v0.34.1`
-  (`8fd028ee`) and `sc_tls` `v0.9.0` (`d6496a88`).
+- `sc-http-lean` `v0.34.2` (`705c54b8b8ded60cf364067d30e15096d7cffcb0`), including its
+  `transport-leanin` subpackage at the same tag and commit, which requires LeanIn `v0.35.0`
+  (`919801f4aae2acb81992d727fce05d5dc84fe33e`) and `sc_tls` `v0.9.0` (`d6496a88`).
 - `Lean-zh/protobuf` `v0.4.0` (`406da52`), which requires `Lean-zh/binary` at its pinned
   revision (`c1adb738`).
+
+The root and `packages/client-leanin` package versions are `0.2.0`; the default user-agent is
+`leanin-grpc/0.2.0`.
 
 `codegen/lake-manifest.json` pins `Lean-zh/protobuf` `v0.4.0`
 (`406da521c0ebb47207be28e3d9ef738de95a4dd3`) for the generator package. Root

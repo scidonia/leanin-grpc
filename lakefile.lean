@@ -7,26 +7,26 @@ dependency graph, the pure `Grpc` protocol core, and the compile-only smoke modu
 -/
 
 package «leanin-grpc» where
-  version := v!"0.1.0"
+  version := v!"0.2.0"
   description := "A gRPC client for Lean 4 on LeanIn."
   keywords := #["grpc", "http/2", "client", "leanin"]
   license := "Apache-2.0"
   licenseFiles := #["LICENSE", "NOTICE"]
   fixedToolchain := true
 
-/-- The shared HTTP package and its H2/TLS core. Pinned to the `v0.34.0` release tag;
+/-- The shared HTTP package and its H2/TLS core. Pinned to the `v0.34.2` release tag;
 `lake-manifest.json` records the commit the tag resolves to. -/
-require http from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.34.0"
+require http from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.34.2"
 
 /-- The LeanIn HTTP/2 and TLS client adapter, a package of `sc-http-lean`. It pins LeanIn
-`v0.34.1` and `sc_tls` `v0.9.0` in turn; `lake-manifest.json` records all three commits. -/
-require «transport-leanin» from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.34.0" / "packages/transport-leanin"
+`v0.35.0` and `sc_tls` `v0.9.0` in turn; `lake-manifest.json` records all three commits. -/
+require «transport-leanin» from git "https://github.com/scidonia/sc-http-lean.git" @ "v0.34.2" / "packages/transport-leanin"
 
 /-- LeanIn, declared directly at the same tag `transport-leanin` requires. LeanIn's lakefile
 requires its local `leanin-core` subpackage by path, so a direct pin resolves that path package
 from this package's own LeanIn checkout in a clean tree instead of through the adapter's build
 directory. -/
-require leanin from git "https://github.com/scidonia/leanin" @ "v0.34.1"
+require leanin from git "https://github.com/scidonia/leanin" @ "v0.35.0"
 
 /-- Protobuf wire encoding and generated message support, pinned to the `v0.4.0` release tag.
 It requires `Lean-zh/binary`, materialized from its own pinned revision. -/
@@ -101,5 +101,13 @@ against the loopback gRPC peer on one reused channel. It is not a default target
 links libuv and OpenSSL for LeanIn and the TLS bridge. -/
 lean_exe «interop-check» where
   root := `interop.Check
+  srcDir := "tests"
+  moreLinkArgs := #["-luv", "-lssl", "-lcrypto"]
+
+/-- The loopback cleartext h2c client behavior check: one `PASS` or `FAIL` row per scenario over
+cleartext HTTP/2 prior knowledge against the loopback gRPC peer. It is not a default target; the
+executable links libuv and OpenSSL for LeanIn and the TLS bridge. -/
+lean_exe «h2c-check» where
+  root := `h2c.Check
   srcDir := "tests"
   moreLinkArgs := #["-luv", "-lssl", "-lcrypto"]

@@ -1,5 +1,5 @@
 // Command grpcpeer runs the loopback gRPC interop peer and prints one JSON
-// ready line on stdout with its address and certificate paths.
+// ready line on stdout with its address and, in TLS mode, certificate paths.
 package main
 
 import (
@@ -16,10 +16,11 @@ import (
 )
 
 type readyRecord struct {
-	Addr string `json:"addr"`
-	CA   string `json:"ca"`
-	Cert string `json:"cert"`
-	Key  string `json:"key"`
+	Addr    string `json:"addr"`
+	CA      string `json:"ca,omitempty"`
+	Cert    string `json:"cert,omitempty"`
+	Key     string `json:"key,omitempty"`
+	ConnLog string `json:"connLog,omitempty"`
 }
 
 func main() {
@@ -27,40 +28,51 @@ func main() {
 	log.SetFlags(0)
 
 	certDir := flag.String("cert-dir", "", "directory for ca.pem, server.pem and server.key.pem (default: per-run temporary directory)")
+	cleartext := flag.Bool("cleartext", false, "serve cleartext HTTP/2 prior knowledge (h2c) without TLS certificates")
+	connLog := flag.String("conn-log", "", "write JSONL connection records to this path")
 	flag.Parse()
 
-	peer, err := peers.StartGRPCPeer(peers.GRPCPeerOptions{})
+	if *cleartext && *certDir != "" {
+		log.Fatalf("grpcpeer: -cert-dir is not used with -cleartext")
+	}
+
+	peer, err := peers.StartGRPCPeer(peers.GRPCPeerOptions{
+		Cleartext:   *cleartext,
+		ConnLogPath: *connLog,
+	})
 	if err != nil {
 		log.Fatalf("grpcpeer: start: %v", err)
 	}
 
-	dir := *certDir
-	cleanupDir := false
-	if dir == "" {
-		dir, err = os.MkdirTemp("", "grpcpeer-*")
+	rec := readyRecord{
+		Addr:    peer.Addr(),
+		ConnLog: *connLog,
+	}
+	if !*cleartext {
+		dir := *certDir
+		cleanupDir := false
+		if dir == "" {
+			dir, err = os.MkdirTemp("", "grpcpeer-*")
+			if err != nil {
+				_ = peer.Close()
+				log.Fatalf("grpcpeer: create certificate directory: %v", err)
+			}
+			cleanupDir = true
+		}
+		paths, err := peer.Certificates().WriteDir(dir)
 		if err != nil {
 			_ = peer.Close()
-			log.Fatalf("grpcpeer: create certificate directory: %v", err)
+			if cleanupDir {
+				_ = os.RemoveAll(dir)
+			}
+			log.Fatalf("grpcpeer: write certificates: %v", err)
 		}
-		cleanupDir = true
-	}
-	paths, err := peer.Certificates().WriteDir(dir)
-	if err != nil {
-		_ = peer.Close()
 		if cleanupDir {
-			_ = os.RemoveAll(dir)
+			defer os.RemoveAll(dir)
 		}
-		log.Fatalf("grpcpeer: write certificates: %v", err)
-	}
-	if cleanupDir {
-		defer os.RemoveAll(dir)
-	}
-
-	rec := readyRecord{
-		Addr: peer.Addr(),
-		CA:   paths.CA,
-		Cert: paths.Cert,
-		Key:  paths.Key,
+		rec.CA = paths.CA
+		rec.Cert = paths.Cert
+		rec.Key = paths.Key
 	}
 	line, err := json.Marshal(rec)
 	if err != nil {

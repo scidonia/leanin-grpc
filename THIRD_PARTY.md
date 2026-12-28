@@ -11,9 +11,9 @@ The `codegen/` package carries byte-identical copies of
 
 | Package | Upstream | Version | Commit | License |
 | --- | --- | --- | --- | --- |
-| `sc-http-lean` | <https://github.com/scidonia/sc-http-lean> | `v0.34.0` | `cff057467fd38cd71c49d1e35ba64775f06e69f1` | Apache License 2.0 |
-| `transport-leanin` (subpackage of `sc-http-lean`) | <https://github.com/scidonia/sc-http-lean/tree/v0.34.0/packages/transport-leanin> | `v0.34.0` | `cff057467fd38cd71c49d1e35ba64775f06e69f1` | Apache License 2.0 |
-| `leanin` | <https://github.com/scidonia/leanin> | `v0.34.1` | `8fd028ee28d00368e40c2fcfad1c31258f4ef099` | Apache License 2.0 |
+| `sc-http-lean` | <https://github.com/scidonia/sc-http-lean> | `v0.34.2` | `705c54b8b8ded60cf364067d30e15096d7cffcb0` | Apache License 2.0 |
+| `transport-leanin` (subpackage of `sc-http-lean`) | <https://github.com/scidonia/sc-http-lean/tree/v0.34.2/packages/transport-leanin> | `v0.34.2` | `705c54b8b8ded60cf364067d30e15096d7cffcb0` | Apache License 2.0 |
+| `leanin` | <https://github.com/scidonia/leanin> | `v0.35.0` | `919801f4aae2acb81992d727fce05d5dc84fe33e` | Apache License 2.0 |
 | `sc_tls` | <https://github.com/scidonia/sc-tls-lean> | `v0.9.0` | `d6496a88f9a08288b9fb418a40144095175deb86` | Apache License 2.0 |
 | `protobuf` (Lean-zh/protobuf) | <https://github.com/Lean-zh/protobuf> | `v0.4.0` | `406da521c0ebb47207be28e3d9ef738de95a4dd3` | MIT |
 | `binary` (Lean-zh/binary) | <https://github.com/Lean-zh/binary> | pinned git revision | `c1adb7380ea3a538cd800bc5974a1fa05d8b488e` | MIT |

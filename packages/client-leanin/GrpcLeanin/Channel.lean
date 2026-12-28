@@ -15,12 +15,21 @@ import GrpcLeanin.Error
 
 namespace GrpcLeanin
 
+/-- Transport security selected explicitly at channel creation. -/
+inductive ChannelSecurity where
+  | tls
+  | cleartext
+deriving Repr, BEq, DecidableEq
+
 /-- Configuration for one gRPC channel. -/
 structure ChannelConfig where
   authority : String
+  /-- TLS configuration used when `security` is `.tls`; ignored for `.cleartext`. -/
   tls : Http.Client.TlsConfig := {}
+  /-- Transport security mode: `.tls` by default, `.cleartext` for HTTP/2 prior knowledge. -/
+  security : ChannelSecurity := .tls
   defaultMetadata : List Grpc.MetaEntry := []
-  userAgent : String := "leanin-grpc/0.1.0"
+  userAgent : String := "leanin-grpc/0.2.0"
   limits : Http.Wire.Limits := {}
   recvChunkSize : UInt64 := 65536
   connectTimeout : Std.Time.Millisecond.Offset := Std.Time.Millisecond.Offset.ofNat 10000
@@ -58,6 +67,7 @@ private structure ChannelImpl where
   authority : String
   host : String
   port : Option Nat
+  security : ChannelSecurity
   config : ChannelConfig
   clock : LeanIn.Runtime.Clock
   execToken : LeanIn.Sched.Executor.OwnerToken
@@ -83,10 +93,18 @@ private def mkChannel (impl : ChannelImpl) : Channel := channelSpec.ofImpl impl
 
 private def channelImpl (channel : Channel) : ChannelImpl := channelSpec.toImpl channel
 
-private def parseAuthority (authority : String) : Except String (String × Option Nat) := do
+private def securityWireScheme : ChannelSecurity → String
+  | .tls => "https"
+  | .cleartext => "http"
+
+private def securityScheme : ChannelSecurity → Grpc.Scheme
+  | .tls => .https
+  | .cleartext => .http
+
+private def parseAuthority (scheme authority : String) : Except String (String × Option Nat) := do
   if authority.isEmpty then
     throw "authority is empty"
-  match Http.Url.parse? ("https://" ++ authority ++ "/") with
+  match Http.Url.parse? (scheme ++ "://" ++ authority ++ "/") with
   | none => throw s!"invalid authority: {authority}"
   | some url =>
       if url.host.isEmpty || url.path != "/" || url.query != .empty then
@@ -97,17 +115,23 @@ private def parseAuthority (authority : String) : Except String (String × Optio
 
 namespace Channel
 
-/-- Create a channel for a validated HTTPS authority. No socket is opened here. -/
+/-- Create a channel for a validated authority under its configured security mode. No socket is
+opened here. -/
 def new {cap : Nat} (e : LeanIn.Runtime.Executor cap) (config : ChannelConfig)
     (clock : LeanIn.Runtime.Clock) (controls : IO TransportLeanin.Controls) :
     IO (Except Error Channel) := do
-  match parseAuthority config.authority with
+  let wireScheme := securityWireScheme config.security
+  match parseAuthority wireScheme config.authority with
   | .error detail => pure (.error (.protocol detail))
   | .ok (host, port) =>
+      let tlsConfig : Http.Client.TlsConfig :=
+        match config.security with
+        | .tls => config.tls
+        | .cleartext => {}
       let clientConfig : TransportLeanin.Client.Config := {
         connection := {
           protocol := .http2
-          tls := config.tls
+          tls := tlsConfig
           limits := config.limits
           recvChunkSize := config.recvChunkSize
           connectTimeout := config.connectTimeout }
@@ -123,6 +147,7 @@ def new {cap : Nat} (e : LeanIn.Runtime.Executor cap) (config : ChannelConfig)
             authority := config.authority
             host := host
             port := port
+            security := config.security
             config := config
             clock := clock
             execToken := LeanIn.Sched.Executor.ownerToken e
@@ -152,9 +177,14 @@ def openStream (channel : Channel) (request : Http.Request)
   match ← checkChannelOwner channel with
   | .error error => pure (.error error)
   | .ok () =>
-      match ← TransportLeanin.Client.Client.openStream impl.client request kind options with
-      | .ok handle => pure (.ok handle)
-      | .error failure => pure (.error (Error.mapStreamPolicyFailure failure))
+      let expected := securityWireScheme impl.security
+      if request.url.scheme.toLower != expected then
+        pure (.error (.protocol
+          s!"request scheme \"{request.url.scheme}\" does not match channel security (expected \"{expected}\")"))
+      else
+        match ← TransportLeanin.Client.Client.openStream impl.client request kind options with
+        | .ok handle => pure (.ok handle)
+        | .error failure => pure (.error (Error.mapStreamPolicyFailure failure))
 
 /-- Close the channel's transports. Callable from an unpinned context. -/
 def close (channel : Channel) : IO (Option Error) := do
@@ -172,6 +202,11 @@ namespace ChannelInternal
 def host (channel : Channel) : String := (channelImpl channel).host
 
 def port (channel : Channel) : Option Nat := (channelImpl channel).port
+
+def security (channel : Channel) : ChannelSecurity := (channelImpl channel).security
+
+def scheme (channel : Channel) : Grpc.Scheme :=
+  securityScheme (channelImpl channel).security
 
 def config (channel : Channel) : ChannelConfig := (channelImpl channel).config
 

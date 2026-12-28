@@ -33,11 +33,29 @@ namespace ClientUnaryShapeCheck
 
 /-! ## Channel configuration and construction -/
 
+example : ChannelSecurity := .tls
+example : ChannelSecurity := .cleartext
+
+example (security : ChannelSecurity) : ChannelSecurity :=
+  match security with
+  | .tls => .tls
+  | .cleartext => .cleartext
+
+example : Grpc.Scheme := .http
+example : Grpc.Scheme := .https
+example : String := Grpc.Scheme.http.toWire
+example : Grpc.RequestSpec := {
+  authority := "127.0.0.1:4317"
+  path := "/example.Echo/Unary"
+  scheme := .http
+}
+
 example : ChannelConfig := {
   authority := "127.0.0.1:443"
+  security := .tls
   tls := {}
   defaultMetadata := []
-  userAgent := "leanin-grpc/0.1.0"
+  userAgent := "leanin-grpc/0.2.0"
   limits := {}
   recvChunkSize := 65536
   connectTimeout := Std.Time.Millisecond.Offset.ofNat 10000

@@ -2,11 +2,13 @@ package peers
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,6 +23,8 @@ const (
 	GRPCMethodServerStream = GRPCServicePath + "/ServerStream"
 	GRPCMethodClientStream = GRPCServicePath + "/ClientStream"
 	GRPCMethodBidiEcho     = GRPCServicePath + "/BidiEcho"
+	GRPCOTLPServicePath    = "/opentelemetry.proto.collector.traces.v1.TraceService"
+	GRPCMethodOTLPExport   = GRPCOTLPServicePath + "/Export"
 )
 
 const (
@@ -38,17 +42,27 @@ const (
 )
 
 // GRPCPeerOptions configures a gRPC interop peer. Zero values generate fresh
-// per-run certificates.
+// per-run certificates in TLS mode.
 type GRPCPeerOptions struct {
 	Certificates *Certificates
+	// Cleartext serves unencrypted HTTP/2 prior knowledge (h2c) with no TLS.
+	Cleartext bool
+	// ConnLogPath, when non-empty, receives one JSONL record per accepted TCP
+	// connection.
+	ConnLogPath string
 }
 
-// GRPCPeer is a loopback TLS HTTP/2 gRPC interop server.
+// GRPCPeer is a loopback HTTP/2 gRPC interop server, TLS by default or
+// cleartext h2c when configured.
 type GRPCPeer struct {
 	certs *Certificates
 	ln    net.Listener
 	srv   *http.Server
 	addr  string
+
+	connMu    sync.Mutex
+	connCount int
+	connLog   *os.File
 
 	tracker handlerTracker
 	wg      sync.WaitGroup
@@ -92,36 +106,89 @@ func (t *handlerTracker) closeAndWait(closeFn func()) {
 	t.mu.Unlock()
 }
 
-// StartGRPCPeer starts a gRPC interop peer on 127.0.0.1:0 using TLS ALPN h2.
+// StartGRPCPeer starts a gRPC interop peer on 127.0.0.1:0 using TLS ALPN h2, or
+// cleartext HTTP/2 prior knowledge when opts.Cleartext is set.
 func StartGRPCPeer(opts GRPCPeerOptions) (*GRPCPeer, error) {
-	certs := opts.Certificates
-	if certs == nil {
-		var err error
-		certs, err = GenerateCertificates()
-		if err != nil {
-			return nil, fmt.Errorf("grpc peer certificates: %w", err)
+	if opts.Cleartext && opts.Certificates != nil {
+		return nil, fmt.Errorf("grpc peer cleartext mode does not use certificates")
+	}
+	var certs *Certificates
+	if !opts.Cleartext {
+		certs = opts.Certificates
+		if certs == nil {
+			var err error
+			certs, err = GenerateCertificates()
+			if err != nil {
+				return nil, fmt.Errorf("grpc peer certificates: %w", err)
+			}
 		}
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, fmt.Errorf("grpc peer listen: %w", err)
 	}
+	var connLog *os.File
+	if opts.ConnLogPath != "" {
+		connLog, err = os.Create(opts.ConnLogPath)
+		if err != nil {
+			_ = ln.Close()
+			return nil, fmt.Errorf("grpc peer connection log: %w", err)
+		}
+	}
 	p := &GRPCPeer{
-		certs: certs,
-		ln:    ln,
-		addr:  ln.Addr().String(),
+		certs:   certs,
+		ln:      ln,
+		addr:    ln.Addr().String(),
+		connLog: connLog,
 	}
 	p.tracker.cond = sync.NewCond(&p.tracker.mu)
-	p.srv = &http.Server{
-		TLSConfig: certs.ServerTLSConfig(),
-		Handler:   http.HandlerFunc(p.serveHTTP),
+	if opts.Cleartext {
+		protocols := new(http.Protocols)
+		protocols.SetUnencryptedHTTP2(true)
+		p.srv = &http.Server{
+			Handler:   http.HandlerFunc(p.serveHTTP),
+			ConnState: p.onConnState,
+			Protocols: protocols,
+		}
+	} else {
+		p.srv = &http.Server{
+			TLSConfig: certs.ServerTLSConfig(),
+			Handler:   http.HandlerFunc(p.serveHTTP),
+			ConnState: p.onConnState,
+		}
 	}
 	p.wg.Add(1)
 	go func() {
 		defer p.wg.Done()
-		_ = p.srv.ServeTLS(ln, "", "")
+		if opts.Cleartext {
+			_ = p.srv.Serve(ln)
+		} else {
+			_ = p.srv.ServeTLS(ln, "", "")
+		}
 	}()
 	return p, nil
+}
+
+func (p *GRPCPeer) onConnState(conn net.Conn, state http.ConnState) {
+	if state != http.StateNew {
+		return
+	}
+	p.connMu.Lock()
+	defer p.connMu.Unlock()
+	p.connCount++
+	if p.connLog == nil {
+		return
+	}
+	line, err := json.Marshal(struct {
+		Remote string `json:"remote"`
+	}{Remote: conn.RemoteAddr().String()})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "grpcpeer: encode connection log record: %v\n", err)
+		return
+	}
+	if _, err := p.connLog.Write(append(line, '\n')); err != nil {
+		fmt.Fprintf(os.Stderr, "grpcpeer: write connection log record: %v\n", err)
+	}
 }
 
 func (p *GRPCPeer) serveHTTP(w http.ResponseWriter, r *http.Request) {
@@ -136,8 +203,17 @@ func (p *GRPCPeer) serveHTTP(w http.ResponseWriter, r *http.Request) {
 // Addr returns the "127.0.0.1:<port>" address the peer listens on.
 func (p *GRPCPeer) Addr() string { return p.addr }
 
-// Certificates returns the per-run certificates used by the peer.
+// Certificates returns the per-run certificates used by the peer, or nil in
+// cleartext mode.
 func (p *GRPCPeer) Certificates() *Certificates { return p.certs }
+
+// Connections returns the number of accepted TCP connections observed since
+// the peer started.
+func (p *GRPCPeer) Connections() int {
+	p.connMu.Lock()
+	defer p.connMu.Unlock()
+	return p.connCount
+}
 
 // Close stops the listener, closes active connections, waits for handlers to
 // finish and returns.
@@ -147,6 +223,14 @@ func (p *GRPCPeer) Close() error {
 		closeErr = p.srv.Close()
 	})
 	p.wg.Wait()
+	p.connMu.Lock()
+	if p.connLog != nil {
+		if err := p.connLog.Close(); err != nil && closeErr == nil {
+			closeErr = err
+		}
+		p.connLog = nil
+	}
+	p.connMu.Unlock()
 	if errors.Is(closeErr, http.ErrServerClosed) {
 		return nil
 	}
@@ -351,7 +435,7 @@ func handleGRPCRequest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch r.URL.Path {
-	case GRPCMethodUnary:
+	case GRPCMethodUnary, GRPCMethodOTLPExport:
 		handleUnary(c)
 	case GRPCMethodServerStream:
 		handleServerStream(c)
@@ -434,6 +518,14 @@ func handleUnary(c *grpcCall) {
 		return
 	}
 	if c.r.Context().Err() != nil {
+		return
+	}
+	if raw, ok := headerFirst(c.r.Header, "x-grpc-test-empty-response"); ok &&
+		strings.TrimSpace(raw) == "1" {
+		if err := c.writeMessage([]byte{}); err != nil {
+			return
+		}
+		c.writeTerminal()
 		return
 	}
 	if err := c.writeMessage(msg); err != nil {

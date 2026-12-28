@@ -1,24 +1,26 @@
 # leanin-grpc client roadmap
 
-Status: implemented. The pure `Grpc` core, the `GrpcLeanin` LeanIn client, the
-`protoc-gen-lean4-grpc` codegen package, the loopback peers, the typed reset mapping, the
-generated-client interop matrix, and the documentation are in the tree and their checks pass.
+Status: implemented. The pure `Grpc` core, the `GrpcLeanin` LeanIn client (TLS default plus an
+explicit cleartext h2c channel mode), the `protoc-gen-lean4-grpc` codegen package, the loopback
+peers, the typed reset mapping, the generated-client interop matrix, and the documentation are in
+the tree and their checks pass.
 This file remains the design/decision record: layers, pins, decisions, order of work, and
 historical notes for gRPC client support on LeanIn.
 
 Pins the implementation is measured against:
 
 - Lean `v4.35.0`.
-- `sc-http-lean` `v0.34.0` (`cff057467fd38cd71c49d1e35ba64775f06e69f1`):
+- `sc-http-lean` `v0.34.2` (`705c54b8b8ded60cf364067d30e15096d7cffcb0`):
   `TransportLeanin.Client` / `Standalone` / `OriginPool`, `Http.H2`, `http-server-leanin`.
-  `transport-leanin` is the same tag and commit and pins LeanIn `v0.34.1`
-  (`8fd028ee28d00368e40c2fcfad1c31258f4ef099`) and `sc_tls` `v0.9.0`
+  `transport-leanin` is the same tag and commit and pins LeanIn `v0.35.0`
+  (`919801f4aae2acb81992d727fce05d5dc84fe33e`) and `sc_tls` `v0.9.0`
   (`d6496a88f9a08288b9fb418a40144095175deb86`).
 - `Lean-zh/protobuf` `v0.4.0` (`406da521c0ebb47207be28e3d9ef738de95a4dd3`), dependency
   `Lean-zh/binary` (`c1adb7380ea3a538cd800bc5974a1fa05d8b488e`); protobuf's `lean-toolchain`
   says 4.32.0 but the library and `protoc-gen-lean4` plugin build unchanged under 4.35.0.
 - `protoc` from the flake (libprotoc 37.0 was exercised; the dependency's CI pins 35.0).
 - gRPC over HTTP/2 (`PROTOCOL-HTTP2.md`), RFC 9113, `google.rpc.Status`.
+- Released package version `0.2.0` (`leanin-grpc/0.2.0` default user-agent).
 
 LeanIn only. `TransportStd`, `Std.Async`, and the `Http.H2.Carrier` / `Http.H2Driver.Multiplexer`
 single-stream driver are not client paths here. A server is a later consumer of the same pure core,
@@ -52,7 +54,7 @@ flowchart TB
   Messages["Generated messages (Lean-zh/protobuf + protoc-gen-lean4)"]
   GrpcLeanin["GrpcLeanin: channel, calls, streams, deadlines"]
   Core["Grpc: framing, status, metadata, call-shape mapping (pure)"]
-  Transport["TransportLeanin.Client / Standalone (sc-http-lean v0.34.0)"]
+  Transport["TransportLeanin.Client / Standalone (sc-http-lean v0.34.2)"]
   Http["Http.H2 / TLS / LeanIn"]
 
   Generated --> GrpcLeanin
@@ -89,7 +91,8 @@ even if the streaming transport work lands later.
 | Client streaming | many framed messages via `Request.bodySource`, then end | one framed message, status trailers | `.streaming` + `bodySource` + `retainBody := false`; early head/data/trailers/end and non-retaining |
 | Bidirectional | many framed messages via `Request.bodySource` | many framed messages, status trailers | `.streaming` + `bodySource` + `retainBody := false`; request pulls and response events interleave on HTTP/2 |
 
-Request metadata: `POST https://authority/<package.Service>/<Method>`, `content-type:
+Request metadata: `POST <scheme>://authority/<package.Service>/<Method>` (`https` for the default
+`.tls` channel, `http` for an explicit `.cleartext` channel), `content-type:
 application/grpc`, `te: trailers`, `user-agent`, `grpc-timeout` when a deadline is set,
 `grpc-accept-encoding: identity` initially, and caller metadata. Pseudo-headers are refused;
 `-bin` metadata is base64 encoded on send and decoded on receive.
@@ -98,7 +101,9 @@ Response classification rules live in the pure core and must cover: HTTP non-200
 or missing `content-type`, missing `grpc-status`, status in initial headers (trailers-only), status
 in trailing headers, `grpc-message` percent decoding, `grpc-status-details-bin` base64 decoding, and
 transport failures. A zero-message unary response, or a server stream that ends before trailers,
-is a protocol error, not an empty message. `TransportLeanin.Client` confirms that a trailers-only
+is a protocol error, not an empty message. A single response message whose framed payload is zero
+bytes is a valid message and yields `.payload = []` (checked over cleartext h2c for OTLP-style
+empty response messages). `TransportLeanin.Client` confirms that a trailers-only
 response on `.streaming` yields `.head` then `.end` with no `.trailers` event, and its
 `grpc-status` lands in `Response.headers` / the `.head` headers with empty `Response.trailers`;
 the classifier must treat that shape as trailers-only from the initial headers.
@@ -402,14 +407,15 @@ asks (#258/#259, dispatched as N258).
 6. **Generated module naming.** `protoc-gen-lean4-grpc` output paths and imports align with
    `protoc-gen-lean4`'s `<prefix>` and proto-path-to-module rules, pinned by the codegen fixture
    checks and the generated interop modules.
-7. **Dependency drift.** `sc-http-lean` is pinned at v0.34.0
-   (`cff057467fd38cd71c49d1e35ba64775f06e69f1`), materialized in root `lake-manifest.json` and
-   `flake.lock`. The v0.34.0 work (#255 receive-window scaling/batched credit, #256 retaining
-   body-bound timing, #257 additive async helpers, #258 typed reset cause, #259 HTTPS bidi
-   contract) is additive and does not change `StreamKind`/`StreamHandle`/`retainBody` semantics,
-   but avoid hardcoding 65,535-byte windows or per-frame WINDOW_UPDATE assumptions. A pin change
-   records the exact commit, updates every manifest that resolves it, and reruns the interop
-   matrix and checks.
+7. **Dependency drift.** `sc-http-lean` is pinned at v0.34.2
+   (`705c54b8b8ded60cf364067d30e15096d7cffcb0`) with LeanIn v0.35.0
+   (`919801f4aae2acb81992d727fce05d5dc84fe33e`), materialized in root `lake-manifest.json` and
+   `flake.lock`. The earlier v0.34.0 work (#255 receive-window scaling/batched credit, #256
+   retaining body-bound timing, #257 additive async helpers, #258 typed reset cause, #259 HTTPS
+   bidi contract) is additive and does not change `StreamKind`/`StreamHandle`/`retainBody`
+   semantics, but avoid hardcoding 65,535-byte windows or per-frame WINDOW_UPDATE assumptions. A
+   pin change records the exact commit, updates every manifest that resolves it, and reruns the
+   interop matrix and checks.
 8. **HTTPS bidi coverage gap.** Historically no v0.33.0 contract combined TLS request-body
    streaming with incremental response DATA, and `tlsWriteHeld` mapped `Tls.Session.write`
    `.wantRead` to `.sendFailed` while one read arm owned the TLS session. Issue #259 shipped the
@@ -419,6 +425,17 @@ asks (#258/#259, dispatched as N258).
 9. **Header-block limits.** Request HEADERS are not fragmented and response header lists are
    capped; large binary metadata must fail locally with a clear gRPC error rather than a connection
    loss.
+10. **Cleartext h2c channel mode.** `ChannelSecurity` (`.tls` default, `.cleartext`) is selected
+    explicitly through `ChannelConfig.security`; `ChannelConfig.authority` remains a bare
+    `host[:port]` authority. `.cleartext` parses the authority under `http://`, builds
+    `TransportLeanin.Client.Config` with `protocol := .http2` and an empty TLS config, and accepts
+    `localhost:4317` / `127.0.0.1:4317` with no certificates. `.tls` never falls back to
+    cleartext; `Channel.openStream` refuses a request whose URL scheme does not match the channel
+    security with a typed protocol error before transport, and `Grpc.RequestSpec.scheme` carries
+    `https` or `http`. The cleartext path is HTTP/2 prior knowledge (not HTTP/1.1 Upgrade) and is
+    for trusted/loopback endpoints; TLS remains the remote path. Unary over h2c is covered by the
+    `h2c-check` rows H1a–H12b and the loopback cleartext Go peer rows G1–G6; h2c streaming parity
+    remains out of scope.
 
 ## 8. Work DAG
 

@@ -447,7 +447,7 @@ def headChecks : List String :=
      header ":authority" "example.com:443",
      header "content-type" "application/grpc",
      header "te" "trailers",
-     header "user-agent" "leanin-grpc/0.1.0",
+     header "user-agent" "leanin-grpc/0.2.0",
      header "grpc-accept-encoding" "identity",
      header "grpc-timeout" "5000000n",
      header "x-ascii" "hello",
@@ -465,10 +465,26 @@ def headChecks : List String :=
      header "te" "trailers",
      header "user-agent" "test-agent/1.0",
      header "grpc-accept-encoding" "identity"]
+  let httpSpec : RequestSpec :=
+    { authority := "example.com",
+      path := "/pkg.Svc/Call",
+      scheme := .http,
+      userAgent := "test-agent/1.0" }
+  let httpExpected : List Header :=
+    [header ":method" "POST",
+     header ":scheme" "http",
+     header ":path" "/pkg.Svc/Call",
+     header ":authority" "example.com",
+     header "content-type" "application/grpc",
+     header "te" "trailers",
+     header "user-agent" "test-agent/1.0",
+     header "grpc-accept-encoding" "identity"]
   check "request head golden headers with metadata and deadline"
     (headIs goldenSpec goldenExpected) ++
   check "request head without deadline or metadata"
     (headIs plainSpec plainExpected) ++
+  check "request head http scheme"
+    (headIs httpSpec httpExpected) ++
   check "request head rejects empty authority"
     (headRejects { authority := "", path := "/a" }) ++
   check "request head rejects path without leading slash"

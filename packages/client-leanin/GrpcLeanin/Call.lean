@@ -346,6 +346,7 @@ def «open» (channel : Channel) (path : String) (shape : CallShape := .bidirect
   | .error error => pure (.error error)
   | .ok binding => do
         let config := ChannelInternal.config channel
+        let channelScheme := ChannelInternal.scheme channel
         let time := options.time?.getD (CallTime.live (ChannelInternal.clock channel))
         let now ← LeanIn.Task.Async.ofIO time.nowNanos
         let deadline? := options.timeout?.map fun timeout =>
@@ -353,6 +354,7 @@ def «open» (channel : Channel) (path : String) (shape : CallShape := .bidirect
         let spec : Grpc.RequestSpec := {
           authority := config.authority
           path := path
+          scheme := channelScheme
           userAgent := config.userAgent
           metadata := config.defaultMetadata ++ options.metadata
           deadline := deadline?
@@ -365,7 +367,7 @@ def «open» (channel : Channel) (path : String) (shape : CallShape := .bidirect
             | .ok headers => do
                 let queue ← LeanIn.Task.Async.ofIO (BodyQueue.new 16)
                 let url : Http.Url := {
-                  scheme := "https"
+                  scheme := channelScheme.toWire
                   host := ChannelInternal.host channel
                   port := ChannelInternal.port channel
                   path := path }
