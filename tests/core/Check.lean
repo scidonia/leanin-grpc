@@ -447,7 +447,7 @@ def headChecks : List String :=
      header ":authority" "example.com:443",
      header "content-type" "application/grpc",
      header "te" "trailers",
-     header "user-agent" "leanin-grpc/0.2.0",
+     header "user-agent" "leanin-grpc/0.2.1",
      header "grpc-accept-encoding" "identity",
      header "grpc-timeout" "5000000n",
      header "x-ascii" "hello",

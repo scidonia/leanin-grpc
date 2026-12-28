@@ -10,17 +10,17 @@ historical notes for gRPC client support on LeanIn.
 Pins the implementation is measured against:
 
 - Lean `v4.35.0`.
-- `sc-http-lean` `v0.34.2` (`705c54b8b8ded60cf364067d30e15096d7cffcb0`):
+- `sc-http-lean` `v0.34.3` (`e51a749c06958cfa45f1b640d670bad9dcec1b6e`):
   `TransportLeanin.Client` / `Standalone` / `OriginPool`, `Http.H2`, `http-server-leanin`.
-  `transport-leanin` is the same tag and commit and pins LeanIn `v0.35.0`
-  (`919801f4aae2acb81992d727fce05d5dc84fe33e`) and `sc_tls` `v0.9.0`
+  `transport-leanin` is the same tag and commit and pins LeanIn `v0.36.0`
+  (`02b5feb520ee03e2a33eef7cb38591c84be6e70a`) and `sc_tls` `v0.9.0`
   (`d6496a88f9a08288b9fb418a40144095175deb86`).
 - `Lean-zh/protobuf` `v0.4.0` (`406da521c0ebb47207be28e3d9ef738de95a4dd3`), dependency
   `Lean-zh/binary` (`c1adb7380ea3a538cd800bc5974a1fa05d8b488e`); protobuf's `lean-toolchain`
   says 4.32.0 but the library and `protoc-gen-lean4` plugin build unchanged under 4.35.0.
 - `protoc` from the flake (libprotoc 37.0 was exercised; the dependency's CI pins 35.0).
 - gRPC over HTTP/2 (`PROTOCOL-HTTP2.md`), RFC 9113, `google.rpc.Status`.
-- Released package version `0.2.0` (`leanin-grpc/0.2.0` default user-agent).
+- Released package version `0.2.1` (`leanin-grpc/0.2.1` default user-agent).
 
 LeanIn only. `TransportStd`, `Std.Async`, and the `Http.H2.Carrier` / `Http.H2Driver.Multiplexer`
 single-stream driver are not client paths here. A server is a later consumer of the same pure core,
@@ -54,7 +54,7 @@ flowchart TB
   Messages["Generated messages (Lean-zh/protobuf + protoc-gen-lean4)"]
   GrpcLeanin["GrpcLeanin: channel, calls, streams, deadlines"]
   Core["Grpc: framing, status, metadata, call-shape mapping (pure)"]
-  Transport["TransportLeanin.Client / Standalone (sc-http-lean v0.34.2)"]
+  Transport["TransportLeanin.Client / Standalone (sc-http-lean v0.34.3)"]
   Http["Http.H2 / TLS / LeanIn"]
 
   Generated --> GrpcLeanin
@@ -407,9 +407,9 @@ asks (#258/#259, dispatched as N258).
 6. **Generated module naming.** `protoc-gen-lean4-grpc` output paths and imports align with
    `protoc-gen-lean4`'s `<prefix>` and proto-path-to-module rules, pinned by the codegen fixture
    checks and the generated interop modules.
-7. **Dependency drift.** `sc-http-lean` is pinned at v0.34.2
-   (`705c54b8b8ded60cf364067d30e15096d7cffcb0`) with LeanIn v0.35.0
-   (`919801f4aae2acb81992d727fce05d5dc84fe33e`), materialized in root `lake-manifest.json` and
+7. **Dependency drift.** `sc-http-lean` is pinned at v0.34.3
+   (`e51a749c06958cfa45f1b640d670bad9dcec1b6e`) with LeanIn v0.36.0
+   (`02b5feb520ee03e2a33eef7cb38591c84be6e70a`), materialized in root `lake-manifest.json` and
    `flake.lock`. The earlier v0.34.0 work (#255 receive-window scaling/batched credit, #256
    retaining body-bound timing, #257 additive async helpers, #258 typed reset cause, #259 HTTPS
    bidi contract) is additive and does not change `StreamKind`/`StreamHandle`/`retainBody`

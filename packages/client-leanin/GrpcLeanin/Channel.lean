@@ -29,7 +29,7 @@ structure ChannelConfig where
   /-- Transport security mode: `.tls` by default, `.cleartext` for HTTP/2 prior knowledge. -/
   security : ChannelSecurity := .tls
   defaultMetadata : List Grpc.MetaEntry := []
-  userAgent : String := "leanin-grpc/0.2.0"
+  userAgent : String := "leanin-grpc/0.2.1"
   limits : Http.Wire.Limits := {}
   recvChunkSize : UInt64 := 65536
   connectTimeout : Std.Time.Millisecond.Offset := Std.Time.Millisecond.Offset.ofNat 10000

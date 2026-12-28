@@ -102,14 +102,14 @@ nix develop "path:$PWD" -c bash -c 'cd "$PWD" && bash tests/interop/generate.sh 
 The package pins the following sources by git tag; `lake-manifest.json` records the commit each
 tag resolves to, and `flake.lock` records the same commits as non-flake inputs:
 
-- `sc-http-lean` `v0.34.2` (`705c54b8b8ded60cf364067d30e15096d7cffcb0`), including its
-  `transport-leanin` subpackage at the same tag and commit, which requires LeanIn `v0.35.0`
-  (`919801f4aae2acb81992d727fce05d5dc84fe33e`) and `sc_tls` `v0.9.0` (`d6496a88`).
+- `sc-http-lean` `v0.34.3` (`e51a749c06958cfa45f1b640d670bad9dcec1b6e`), including its
+  `transport-leanin` subpackage at the same tag and commit, which requires LeanIn `v0.36.0`
+  (`02b5feb520ee03e2a33eef7cb38591c84be6e70a`) and `sc_tls` `v0.9.0` (`d6496a88`).
 - `Lean-zh/protobuf` `v0.4.0` (`406da52`), which requires `Lean-zh/binary` at its pinned
   revision (`c1adb738`).
 
-The root and `packages/client-leanin` package versions are `0.2.0`; the default user-agent is
-`leanin-grpc/0.2.0`.
+The root and `packages/client-leanin` package versions are `0.2.1`; the default user-agent is
+`leanin-grpc/0.2.1`.
 
 `codegen/lake-manifest.json` pins `Lean-zh/protobuf` `v0.4.0`
 (`406da521c0ebb47207be28e3d9ef738de95a4dd3`) for the generator package. Root

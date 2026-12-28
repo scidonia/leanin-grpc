@@ -112,7 +112,7 @@ structure RequestSpec where
   authority : String
   path : String
   scheme : Scheme := .https
-  userAgent : String := "leanin-grpc/0.2.0"
+  userAgent : String := "leanin-grpc/0.2.1"
   metadata : List MetaEntry := []
   deadline : Option Deadline := none
   clock : Clock := { nowNanos := 0 }
