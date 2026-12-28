@@ -211,3 +211,8 @@ leaves receive-window, limit, and chunk-size defaults untouched).
 - Deadline behavior uses the injected manual `CallTime`, and tests assert no wall-clock elapsed
   time; no receive-window defaults or raw frame cadence are hardcoded.
 - The toolchain comes from the flake with `path:$PWD`; no activated shell or `direnv` is required.
+
+## License
+
+Apache License 2.0. Copyright 2026 Scidonia Limited. See `LICENSE` and `NOTICE`;
+`THIRD_PARTY.md` records dependency licenses and reference-only prior art.
